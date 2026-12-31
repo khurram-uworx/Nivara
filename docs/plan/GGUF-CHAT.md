@@ -110,39 +110,6 @@ Phase 2 issues (Silk-only, witness-driven; pickup order):
 
 Phase 1 (complete): #2123 probe/gate, #2124 loader/Silk bundle, #2125 `--chat` mode/tests/docs. Pause note resolved: Phase 2 issues opened; real GGUF witnesses drive scope/order.
 
-## Suggested Phase 1 task breakdown
-
-### Task 1: Capability-gated model source probe
-
-**Goal:** detect and normalize a local model source, then accept/reject by supported feature set.
-
-**Acceptance criteria:**
-- GGUF and HF dir sources are detected.
-- GGUF metadata/tensor infos are normalized into a model spec.
-- Supported Llama-family baseline passes.
-- Unsupported features fail loudly with exact diagnostics.
-
-### Task 2: Tokenizer, loader, and runnable Silk chat bundle
-
-**Goal:** turn an approved spec into a runnable Silk chat bundle.
-
-**Acceptance criteria:**
-- Supported GGUF + HF tokenizer dir loads into the Silk Llama-family runtime (existing Silk session path; GGUF path follows the NivaraInference `SilkQwenSession` pattern).
-- Supported HF dir loads into the Silk runtime as before.
-- Template resolves to qwen or llama chat template.
-- Missing tokenizer/unsupported template/missing Silk support fails loudly.
-
-### Task 3: `--chat` CLI mode, tests, and docs
-
-**Goal:** expose the feature as a llama.cpp-like sample mode.
-
-**Acceptance criteria:**
-- `--chat` supports interactive REPL and `--text` single-shot on Silk only.
-- Without `--silk` or without usable Silk support for the selected model, the command fails loudly.
-- CLI validation covers required/missing/invalid/unsupported options.
-- README/support matrix document the supported subset and Silk-only Phase 1 limit.
-- Targeted tests pass.
-
 ## Manual witness commands (local)
 
 Positive/smoke candidates (local, not committed):
