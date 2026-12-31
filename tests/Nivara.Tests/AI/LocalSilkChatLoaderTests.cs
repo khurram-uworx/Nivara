@@ -51,9 +51,9 @@ public sealed class LocalSilkChatLoaderTests
         var tokenizer = LoadQwenTokenizerOrIgnore();
 
         var ex = Assert.Throws<NotSupportedException>(() =>
-            LocalChatTemplateResolver.Resolve(spec, "mistral", "<|im_start|>x<|im_end|>", tokenizer));
+            LocalChatTemplateResolver.Resolve(spec, "gemma", "<|im_start|>x<|im_end|>", tokenizer));
 
-        Assert.That(ex!.Message, Does.Contain("Unsupported chat template 'mistral'"));
+        Assert.That(ex!.Message, Does.Contain("Unsupported chat template 'gemma'"));
     }
 
     [Test]
@@ -157,15 +157,16 @@ public sealed class LocalSilkChatLoaderTests
         Directory.CreateDirectory(dir);
         try
         {
-            File.WriteAllText(Path.Combine(dir, "tokenizer.json"), "{}"); // missing vocab/merges
+            // tokenizer.json exists but is not a valid BPE tokenizer.json; vocab/merges are also missing.
+            File.WriteAllText(Path.Combine(dir, "tokenizer.json"), "{}");
 
-            var ex = Assert.Throws<FileNotFoundException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+            var ex = Assert.Throws<InvalidOperationException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
             {
                 ModelPath = QwenGgufPath,
                 TokenizerPath = dir
             }));
 
-            Assert.That(ex!.Message, Does.Contain("vocab.json").IgnoreCase);
+            Assert.That(ex!.Message, Does.Contain("tokenizer.json").IgnoreCase);
         }
         finally
         {

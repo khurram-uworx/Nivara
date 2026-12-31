@@ -129,8 +129,10 @@ internal static class GgufQwenModelReader
         string source)
     {
         string arch = GetMetadataString(container.Metadata, "general.architecture", source);
-        if (!string.Equals(arch, "qwen2", StringComparison.Ordinal) && !string.Equals(arch, "llama", StringComparison.Ordinal))
-            throw new NotSupportedException($"Unsupported GGUF architecture '{arch}' in '{source}'. Supported architectures: qwen2, llama.");
+        if (!string.Equals(arch, "qwen2", StringComparison.Ordinal)
+            && !string.Equals(arch, "llama", StringComparison.Ordinal)
+            && !string.Equals(arch, "mistral", StringComparison.Ordinal))
+            throw new NotSupportedException($"Unsupported GGUF architecture '{arch}' in '{source}'. Supported architectures: qwen2, llama, mistral.");
 
         int hiddenSize = GetMetadataInt(container.Metadata, $"{arch}.embedding_length", source);
         int numLayers = GetMetadataInt(container.Metadata, $"{arch}.block_count", source);

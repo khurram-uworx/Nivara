@@ -9,5 +9,8 @@ public enum LocalChatTemplateKind
     Qwen,
 
     /// <summary>Llama/SmolLM ChatML template (<c>&lt;|im_start|&gt;</c>/<c>&lt;|im_end|&gt;</c>).</summary>
-    Llama
+    Llama,
+
+    /// <summary>Mistral/Llama-instruct template (<c>[INST]</c>/<c>[/INST]</c> with BOS/EOS).</summary>
+    Mistral
 }

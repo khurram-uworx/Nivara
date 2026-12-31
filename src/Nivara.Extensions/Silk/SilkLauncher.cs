@@ -607,7 +607,15 @@ internal static class SilkLauncher
     public static void CausalGqaAttention(
         SilkRuntime runtime, nint q, nint k, nint v, nint output,
         int seqLen, int numHeads, int numKvHeads, int headDim, float scale)
+        => CausalGqaAttention(runtime, q, k, v, output, seqLen, numHeads, numKvHeads, headDim, scale, 0);
+
+    public static void CausalGqaAttention(
+        SilkRuntime runtime, nint q, nint k, nint v, nint output,
+        int seqLen, int numHeads, int numKvHeads, int headDim, float scale, int slidingWindow)
     {
+        if (slidingWindow < 0)
+            throw new ArgumentOutOfRangeException(nameof(slidingWindow), slidingWindow, "slidingWindow must be >= 0 (0 means full context).");
+
         runtime.SetBuffer(SilkKernels.CausalGqaAttention, 0, q);
         runtime.SetBuffer(SilkKernels.CausalGqaAttention, 1, k);
         runtime.SetBuffer(SilkKernels.CausalGqaAttention, 2, v);
@@ -617,6 +625,7 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.CausalGqaAttention, 6, (uint)numKvHeads);
         runtime.SetUInt32(SilkKernels.CausalGqaAttention, 7, (uint)headDim);
         runtime.SetFloat32(SilkKernels.CausalGqaAttention, 8, scale);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttention, 9, (uint)slidingWindow);
         int total = seqLen * numHeads;
         runtime.Run(
             SilkKernels.CausalGqaAttention,
@@ -651,7 +660,15 @@ internal static class SilkLauncher
     public static void DecodeGqaAttention(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint output,
         int kvLen, int numHeads, int numKvHeads, int headDim, float scale)
+        => DecodeGqaAttention(runtime, q, kCache, vCache, output, kvLen, 0, numHeads, numKvHeads, headDim, scale);
+
+    public static void DecodeGqaAttention(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint output,
+        int kvLen, int kvStart, int numHeads, int numKvHeads, int headDim, float scale)
     {
+        if (kvStart < 0 || kvStart > kvLen)
+            throw new ArgumentOutOfRangeException(nameof(kvStart), kvStart, $"kvStart must be in [0, {kvLen}].");
+
         runtime.SetBuffer(SilkKernels.DecodeGqaAttention, 0, q);
         runtime.SetBuffer(SilkKernels.DecodeGqaAttention, 1, kCache);
         runtime.SetBuffer(SilkKernels.DecodeGqaAttention, 2, vCache);
@@ -661,6 +678,7 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.DecodeGqaAttention, 6, (uint)numKvHeads);
         runtime.SetUInt32(SilkKernels.DecodeGqaAttention, 7, (uint)headDim);
         runtime.SetFloat32(SilkKernels.DecodeGqaAttention, 8, scale);
+        runtime.SetUInt32(SilkKernels.DecodeGqaAttention, 9, (uint)kvStart);
         int groupSize = SilkKernels.AttentionGroupSize;
         runtime.Run(
             SilkKernels.DecodeGqaAttention,
@@ -680,10 +698,25 @@ internal static class SilkLauncher
         int kvLen, int numHeads, int numKvHeads, int headDim, float scale,
         SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
         nint partialMx, nint partialSum, nint partialAccv)
+        => DecodeGqaAttention(runtime, q, kCache, vCache, output, kvLen, 0, numHeads, numKvHeads, headDim, scale,
+            flashDecodeMode, flashDecodeKvChunkSize, partialMx, partialSum, partialAccv);
+
+    /// <summary>
+    /// Decode (single-query) GQA attention with optional flash-decoding and a sliding-window start bound.
+    /// <paramref name="kvStart"/> is the first KV position to attend (0 for full context).
+    /// </summary>
+    public static void DecodeGqaAttention(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint output,
+        int kvLen, int kvStart, int numHeads, int numKvHeads, int headDim, float scale,
+        SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
+        nint partialMx, nint partialSum, nint partialAccv)
     {
+        if (kvStart < 0 || kvStart > kvLen)
+            throw new ArgumentOutOfRangeException(nameof(kvStart), kvStart, $"kvStart must be in [0, {kvLen}].");
+
         if (flashDecodeMode == SilkFlashDecodeMode.Off)
         {
-            DecodeGqaAttention(runtime, q, kCache, vCache, output, kvLen, numHeads, numKvHeads, headDim, scale);
+            DecodeGqaAttention(runtime, q, kCache, vCache, output, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
             return;
         }
 
@@ -695,7 +728,7 @@ internal static class SilkLauncher
         EnsureFlashDecodePartials(partialMx, partialSum, partialAccv, numHeads, headDim, numChunks);
 
         DecodeGqaAttentionSplitKvPartial(runtime, q, kCache, vCache, partialMx, partialSum, partialAccv,
-            kvLen, numHeads, numKvHeads, headDim, scale, flashDecodeKvChunkSize, numChunks);
+            kvLen, kvStart, numHeads, numKvHeads, headDim, scale, flashDecodeKvChunkSize, numChunks);
         DecodeGqaAttentionSplitKvReduce(runtime, partialMx, partialSum, partialAccv, output,
             numHeads, headDim, numChunks);
     }
@@ -768,7 +801,17 @@ internal static class SilkLauncher
     public static void DecodeGqaAttentionSplitKvPartial(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint partialMx, nint partialSum, nint partialAccv,
         int kvLen, int numHeads, int numKvHeads, int headDim, float scale, int kvChunkSize, int numChunks)
+        => DecodeGqaAttentionSplitKvPartial(runtime, q, kCache, vCache, partialMx, partialSum, partialAccv,
+            kvLen, 0, numHeads, numKvHeads, headDim, scale, kvChunkSize, numChunks);
+
+    /// <summary>Flash-decode partial kernel with sliding-window start bound.</summary>
+    public static void DecodeGqaAttentionSplitKvPartial(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint partialMx, nint partialSum, nint partialAccv,
+        int kvLen, int kvStart, int numHeads, int numKvHeads, int headDim, float scale, int kvChunkSize, int numChunks)
     {
+        if (kvStart < 0 || kvStart > kvLen)
+            throw new ArgumentOutOfRangeException(nameof(kvStart), kvStart, $"kvStart must be in [0, {kvLen}].");
+
         runtime.SetBuffer(SilkKernels.DecodeGqaAttentionSplitKvPartial, 0, q);
         runtime.SetBuffer(SilkKernels.DecodeGqaAttentionSplitKvPartial, 1, kCache);
         runtime.SetBuffer(SilkKernels.DecodeGqaAttentionSplitKvPartial, 2, vCache);
@@ -782,6 +825,7 @@ internal static class SilkLauncher
         runtime.SetFloat32(SilkKernels.DecodeGqaAttentionSplitKvPartial, 10, scale);
         runtime.SetUInt32(SilkKernels.DecodeGqaAttentionSplitKvPartial, 11, (uint)kvChunkSize);
         runtime.SetUInt32(SilkKernels.DecodeGqaAttentionSplitKvPartial, 12, (uint)numChunks);
+        runtime.SetUInt32(SilkKernels.DecodeGqaAttentionSplitKvPartial, 13, (uint)kvStart);
         int groupSize = SilkKernels.AttentionGroupSize;
         runtime.Run(
             SilkKernels.DecodeGqaAttentionSplitKvPartial,
@@ -819,10 +863,17 @@ internal static class SilkLauncher
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
         nint Wo, nint residual, nint outBuf, int kvLen, int numHeads, int numKvHeads,
         int headDim, int qDim, int hiddenDim, float scale)
+        => DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
+            kvLen, 0, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+
+    /// <summary>Combined cached-decode attention + O-projection with a sliding-window start bound.</summary>
+    public static void DecodeGqaAttentionOproj(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
+        nint Wo, nint residual, nint outBuf, int kvLen, int kvStart, int numHeads, int numKvHeads,
+        int headDim, int qDim, int hiddenDim, float scale)
     {
-        // #1496: prefer split by default. CanFuseDecodeOproj is a capability check (kept for
-        // the fused kernel / benchmarks), not a perf-win signal on current measured targets.
-        DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+        // #1496: prefer split by default. Fused kernel does not support sliding-window kvStart.
+        DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
         GemmGemvAdd(runtime, contextScratch, Wo, outBuf, residual, qDim, hiddenDim);
     }
 
@@ -839,11 +890,24 @@ internal static class SilkLauncher
         int headDim, int qDim, int hiddenDim, float scale,
         SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
         nint partialMx, nint partialSum, nint partialAccv)
+        => DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
+            kvLen, 0, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale,
+            flashDecodeMode, flashDecodeKvChunkSize, partialMx, partialSum, partialAccv);
+
+    /// <summary>
+    /// Combined cached-decode attention + O-projection with optional flash-decoding and a sliding-window start bound.
+    /// </summary>
+    public static void DecodeGqaAttentionOproj(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
+        nint Wo, nint residual, nint outBuf, int kvLen, int kvStart, int numHeads, int numKvHeads,
+        int headDim, int qDim, int hiddenDim, float scale,
+        SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
+        nint partialMx, nint partialSum, nint partialAccv)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.Off)
         {
             DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
-                kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+                kvLen, kvStart, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
             return;
         }
 
@@ -851,7 +915,7 @@ internal static class SilkLauncher
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
 
         DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-            kvLen, numHeads, numKvHeads, headDim, scale,
+            kvLen, kvStart, numHeads, numKvHeads, headDim, scale,
             flashDecodeMode, flashDecodeKvChunkSize, partialMx, partialSum, partialAccv);
         GemmGemvAdd(runtime, contextScratch, Wo, outBuf, residual, qDim, hiddenDim);
     }

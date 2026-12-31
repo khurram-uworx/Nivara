@@ -1338,7 +1338,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             bf16Weights, int8Weights, int4Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
             loraRank, loraScale, loraTmpBuf,
-            phaseTimer);
+            kvStart: 0,
+            phaseTimer: phaseTimer);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)

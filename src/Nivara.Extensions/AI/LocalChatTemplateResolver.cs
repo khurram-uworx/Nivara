@@ -29,11 +29,12 @@ public static class LocalChatTemplateResolver
         string option = string.IsNullOrWhiteSpace(templateOverride) ? "auto" : templateOverride.Trim();
         LocalChatTemplateKind kind = option.ToLowerInvariant() switch
         {
-            "auto" => ResolveAuto(spec),
+            "auto" => ResolveAuto(spec, tokenizer, chatTemplateText),
             "qwen" => LocalChatTemplateKind.Qwen,
             "llama" or "smollm" => LocalChatTemplateKind.Llama,
+            "mistral" => LocalChatTemplateKind.Mistral,
             _ => throw new NotSupportedException(
-                $"Unsupported chat template '{templateOverride}'. Supported values: auto, qwen, llama.")
+                $"Unsupported chat template '{templateOverride}'. Supported values: auto, qwen, llama, mistral.")
         };
 
         ValidateTokenizerTokens(spec, kind, tokenizer);
@@ -41,20 +42,44 @@ public static class LocalChatTemplateResolver
         return kind;
     }
 
-    static LocalChatTemplateKind ResolveAuto(LocalLlamaModelSpec spec)
+    static LocalChatTemplateKind ResolveAuto(LocalLlamaModelSpec spec, Gpt2BpeTokenizer tokenizer, string? chatTemplateText)
     {
-        return spec.Architecture switch
+        if (spec.Architecture == "qwen2")
+            return LocalChatTemplateKind.Qwen;
+        if (spec.Architecture == "mistral")
+            return LocalChatTemplateKind.Mistral;
+        if (spec.Architecture == "llama")
         {
-            "qwen2" => LocalChatTemplateKind.Qwen,
-            "llama" => LocalChatTemplateKind.Llama,
-            _ => throw new NotSupportedException(
-                $"Cannot auto-detect chat template for architecture '{spec.Architecture}' in '{spec.SourcePath}'. Provide an explicit template override (qwen|llama) only when the model is known compatible.")
-        };
+            // Llama arch covers both ChatML-tuned models and Mistral-instruct models.
+            bool hasChatMlTokens = tokenizer.TokenId("<|im_start|>") >= 0 && tokenizer.TokenId("<|im_end|>") >= 0;
+            if (hasChatMlTokens)
+                return LocalChatTemplateKind.Llama;
+
+            bool hasMistralMarkers = !string.IsNullOrWhiteSpace(chatTemplateText)
+                && (chatTemplateText.Contains("[INST]", StringComparison.Ordinal) || chatTemplateText.Contains("[/INST]", StringComparison.Ordinal));
+            bool hasEos = spec.EosTokenId >= 0 || tokenizer.TokenId("</s>") >= 0;
+            if (hasMistralMarkers || hasEos)
+                return LocalChatTemplateKind.Mistral;
+
+            return LocalChatTemplateKind.Llama;
+        }
+
+        throw new NotSupportedException(
+            $"Cannot auto-detect chat template for architecture '{spec.Architecture}' in '{spec.SourcePath}'. Provide an explicit template override (qwen|llama|mistral) only when the model is known compatible.");
     }
 
     static void ValidateTokenizerTokens(LocalLlamaModelSpec spec, LocalChatTemplateKind kind, Gpt2BpeTokenizer tokenizer)
     {
-        // Both supported Phase 1 templates are ChatML-based.
+        if (kind == LocalChatTemplateKind.Mistral)
+        {
+            // Mistral instruct uses [INST]/[/INST] markers (tokenized as normal pieces) and BOS/EOS.
+            // Require EOS for safe stop.
+            if (spec.EosTokenId < 0 && tokenizer.TokenId("</s>") < 0)
+                throw new NotSupportedException($"Tokenizer for model '{spec.SourcePath}' is missing EOS token required for mistral chat.");
+            return;
+        }
+
+        // ChatML-based templates.
         RequireToken(spec, tokenizer, "<|im_start|>");
         RequireToken(spec, tokenizer, "<|im_end|>");
 
@@ -100,6 +125,9 @@ public static class LocalChatTemplateResolver
 
         if (hasLlamaInst && !hasChatMl)
         {
+            if (kind == LocalChatTemplateKind.Mistral)
+                return;
+
             throw new NotSupportedException(
                 $"Unsupported chat template for model '{spec.SourcePath}': template uses Llama [INST]/header markers, which are not supported by the Phase 1 ChatML runtime. Use a model/tokenizer with ChatML (<|im_start|>/<|im_end|>) or add template support.");
         }
@@ -107,6 +135,9 @@ public static class LocalChatTemplateResolver
         // For auto resolution, require the template to be recognizably ChatML when present.
         if (option.Equals("auto", StringComparison.OrdinalIgnoreCase) && !hasChatMl)
         {
+            if (kind == LocalChatTemplateKind.Mistral)
+                return;
+
             throw new NotSupportedException(
                 $"Cannot safely auto-detect a supported chat template for model '{spec.SourcePath}'. The tokenizer chat_template is present but does not contain ChatML markers (<|im_start|>/<|im_end|>). Provide --template qwen|llama only when the model is known compatible.");
         }
@@ -123,6 +154,7 @@ public static class LocalChatTemplateResolver
         {
             LocalChatTemplateKind.Qwen => RenderQwen(messages, addGenerationPrompt),
             LocalChatTemplateKind.Llama => RenderLlama(messages, addGenerationPrompt),
+            LocalChatTemplateKind.Mistral => RenderMistral(messages, addGenerationPrompt),
             _ => throw new NotSupportedException($"Unsupported chat template kind '{kind}'.")
         };
     }
@@ -152,6 +184,45 @@ public static class LocalChatTemplateResolver
 
         if (addGenerationPrompt)
             sb.Append(imStart).Append("assistant\n");
+        return sb.ToString();
+    }
+
+    static string RenderMistral(IEnumerable<ChatMessage> messages, bool addGenerationPrompt)
+    {
+        // Mistral instruct format: <s>[INST] {prompt} [/INST] (single-turn friendly).
+        var list = messages.Where(m => m is not null && !string.IsNullOrEmpty(m.Text)).ToArray();
+        var sb = new StringBuilder();
+        string? system = null;
+        int start = 0;
+        if (list.Length > 0 && list[0].Role == ChatRole.System)
+        {
+            system = list[0].Text;
+            start = 1;
+        }
+
+        bool firstUser = true;
+        for (int i = start; i < list.Length; i++)
+        {
+            var m = list[i];
+            if (m.Role == ChatRole.User)
+            {
+                string content = m.Text ?? string.Empty;
+                if (firstUser && !string.IsNullOrEmpty(system))
+                    content = system + "\n\n" + content;
+                sb.Append("<s>[INST] ").Append(content).Append(" [/INST]");
+                firstUser = false;
+            }
+            else if (m.Role == ChatRole.Assistant)
+            {
+                sb.Append(' ').Append(m.Text ?? string.Empty).Append("</s>");
+            }
+        }
+
+        // If no user message was seen but we have system-only, emit it as instruction.
+        if (firstUser && !string.IsNullOrEmpty(system))
+            sb.Append("<s>[INST] ").Append(system).Append(" [/INST]");
+
+        // addGenerationPrompt: for Mistral the prompt already ends at [/INST].
         return sb.ToString();
     }
 
