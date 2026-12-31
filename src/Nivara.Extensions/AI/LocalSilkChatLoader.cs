@@ -51,7 +51,7 @@ public static class LocalSilkChatLoader
         }
     }
 
-    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadSpecAndTokenizer(LocalSilkChatLoadOptions options)
+    static (LocalLlamaModelSpec Spec, ILocalChatTokenizer Tokenizer, string? ChatTemplateText) LoadSpecAndTokenizer(LocalSilkChatLoadOptions options)
     {
         string modelPath = options.ModelPath;
         if (File.Exists(modelPath) && modelPath.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
@@ -67,7 +67,7 @@ public static class LocalSilkChatLoader
         throw new NotSupportedException($"Unsupported model source '{spec.SourcePath}'. Expected a .gguf file or an HF model directory.");
     }
 
-    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadGgufSpecAndTokenizer(LocalSilkChatLoadOptions options)
+    static (LocalLlamaModelSpec Spec, ILocalChatTokenizer Tokenizer, string? ChatTemplateText) LoadGgufSpecAndTokenizer(LocalSilkChatLoadOptions options)
     {
         string ggufPath = options.ModelPath;
         using var stream = File.OpenRead(ggufPath);
@@ -205,7 +205,7 @@ public static class LocalSilkChatLoader
         return null;
     }
 
-    static IReadOnlyList<int> ResolveStopTokenIds(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, Gpt2BpeTokenizer tokenizer)
+    static IReadOnlyList<int> ResolveStopTokenIds(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, ILocalChatTokenizer tokenizer)
     {
         if (templateKind == LocalChatTemplateKind.Qwen)
         {
@@ -227,14 +227,14 @@ public static class LocalSilkChatLoader
         return llamaStops;
     }
 
-    static void AddTokenIdIfPresent(List<int> ids, Gpt2BpeTokenizer tokenizer, string token)
+    static void AddTokenIdIfPresent(List<int> ids, ILocalChatTokenizer tokenizer, string token)
     {
         int id = tokenizer.TokenId(token);
         if (id >= 0 && !ids.Contains(id))
             ids.Add(id);
     }
 
-    static LocalSilkChatBundle LoadGguf(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, Gpt2BpeTokenizer tokenizer, IReadOnlyList<int> stopTokenIds)
+    static LocalSilkChatBundle LoadGguf(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, ILocalChatTokenizer tokenizer, IReadOnlyList<int> stopTokenIds)
     {
         var config = ToQwenSilkConfig(spec);
         SilkQwenSession session;
@@ -268,7 +268,7 @@ public static class LocalSilkChatLoader
             lastLogitsArgmax: session.ForwardLastArgmax);
     }
 
-    static LocalSilkChatBundle LoadHf(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, Gpt2BpeTokenizer tokenizer, IReadOnlyList<int> stopTokenIds)
+    static LocalSilkChatBundle LoadHf(LocalLlamaModelSpec spec, LocalChatTemplateKind templateKind, ILocalChatTokenizer tokenizer, IReadOnlyList<int> stopTokenIds)
     {
         string modelPath = Path.Combine(spec.SourcePath, "model.safetensors");
         if (!File.Exists(modelPath))

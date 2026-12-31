@@ -262,7 +262,7 @@ public static class LayaPromptBuilder
     /// question. When null the state is tokenized here.
     /// </param>
     public static LayaSequence BuildSequence(
-        Gpt2BpeTokenizer tokenizer,
+        ILocalChatTokenizer tokenizer,
         string stateText,
         LayaQuestion question,
         int maxLen = DefaultMaxLen,
@@ -363,7 +363,7 @@ public static class LayaPromptBuilder
             [.. markers.Where(m => m < maxLen)]);
     }
 
-    static int RequireToken(Gpt2BpeTokenizer tokenizer, string token)
+    static int RequireToken(ILocalChatTokenizer tokenizer, string token)
     {
         int id = tokenizer.TokenId(token);
         // A silent -1 would splice a garbage id into every prompt and still "run", so this fails

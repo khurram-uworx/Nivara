@@ -2342,7 +2342,6 @@ static Nivara.AI.LayaDecision.operator ==(Nivara.AI.LayaDecision? left, Nivara.A
 static Nivara.AI.LayaDecisionHead<TModel, TWeight>.LoadWeights(System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, int headLayerCount = 2, int actClassCount = 2, bool strict = false) -> Nivara.AI.LayaDecisionHead<TModel, TWeight>!
 static Nivara.AI.LayaHeadOutput.operator !=(Nivara.AI.LayaHeadOutput left, Nivara.AI.LayaHeadOutput right) -> bool
 static Nivara.AI.LayaHeadOutput.operator ==(Nivara.AI.LayaHeadOutput left, Nivara.AI.LayaHeadOutput right) -> bool
-static Nivara.AI.LayaPromptBuilder.BuildSequence(Nivara.AI.Gpt2BpeTokenizer! tokenizer, string! stateText, Nivara.AI.LayaQuestion! question, int maxLen = 512, int headMaxLen = 192, System.Collections.Generic.IReadOnlyList<int>? optionOrder = null, bool truncateLeft = false, System.Collections.Generic.IReadOnlyList<int>? stateIds = null) -> Nivara.AI.LayaSequence
 static Nivara.AI.LayaPromptBuilder.RenderCriterion(string? value) -> string!
 static Nivara.AI.LayaPromptBuilder.RenderOptions(Nivara.AI.LayaQuestion! question) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Nivara.AI.LayaPromptBuilder.ResolveNoulLabels(string? falseLabel, string? trueLabel) -> (string! False, string! True)

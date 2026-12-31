@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 Nivara.AI.CandidateScore
 Nivara.AI.CandidateScore.<Clone>$() -> Nivara.AI.CandidateScore!
 Nivara.AI.CandidateScore.CandidateId.get -> string!
@@ -111,7 +111,12 @@ Nivara.AI.LocalSilkChatBundle.ResetCache() -> void
 Nivara.AI.LocalSilkChatBundle.Spec.get -> Nivara.AI.LocalLlamaModelSpec!
 Nivara.AI.LocalSilkChatBundle.StopTokenIds.get -> System.Collections.Generic.IReadOnlyList<int>!
 Nivara.AI.LocalSilkChatBundle.TemplateKind.get -> Nivara.AI.LocalChatTemplateKind
-Nivara.AI.LocalSilkChatBundle.Tokenizer.get -> Nivara.AI.Gpt2BpeTokenizer!
+Nivara.AI.ILocalChatTokenizer
+Nivara.AI.ILocalChatTokenizer.Decode(System.Collections.Generic.IReadOnlyList<int>! ids) -> string!
+Nivara.AI.ILocalChatTokenizer.Encode(string! text) -> System.Collections.Generic.IReadOnlyList<int>!
+Nivara.AI.ILocalChatTokenizer.TokenId(string! token) -> int
+Nivara.AI.ILocalChatTokenizer.VocabSize.get -> int
+Nivara.AI.LocalSilkChatBundle.Tokenizer.get -> Nivara.AI.ILocalChatTokenizer!
 Nivara.AI.LocalSilkChatBundle.VocabSize.get -> int
 Nivara.AI.LocalSilkChatBundleExtensions
 Nivara.AI.LocalSilkChatClient
@@ -450,7 +455,7 @@ static Nivara.AI.GgufModelProbe.ProbeHfDirectory(string! modelDir) -> Nivara.AI.
 static Nivara.AI.LocalChatTemplateResolver.RenderPrompt(Nivara.AI.LocalChatTemplateKind kind, System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, bool addGenerationPrompt = true) -> string!
 static Nivara.AI.GgufEmbeddedTokenizerCapability.operator ==(Nivara.AI.GgufEmbeddedTokenizerCapability? left, Nivara.AI.GgufEmbeddedTokenizerCapability? right) -> bool
 static Nivara.AI.GgufEmbeddedTokenizerCapability.operator !=(Nivara.AI.GgufEmbeddedTokenizerCapability? left, Nivara.AI.GgufEmbeddedTokenizerCapability? right) -> bool
-static Nivara.AI.LocalChatTemplateResolver.Resolve(Nivara.AI.LocalLlamaModelSpec! spec, string? templateOverride, string? chatTemplateText, Nivara.AI.Gpt2BpeTokenizer! tokenizer) -> Nivara.AI.LocalChatTemplateKind
+static Nivara.AI.LocalChatTemplateResolver.Resolve(Nivara.AI.LocalLlamaModelSpec! spec, string? templateOverride, string? chatTemplateText, Nivara.AI.ILocalChatTokenizer! tokenizer) -> Nivara.AI.LocalChatTemplateKind
 static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalSilkChatLoadOptions.operator !=(Nivara.AI.LocalSilkChatLoadOptions? left, Nivara.AI.LocalSilkChatLoadOptions? right) -> bool
@@ -530,3 +535,4 @@ static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, int voca
 static Nivara.Silk.SilkQwenSession.OpenGguf(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
 Nivara.Silk.QwenSilkConfig.SlidingWindow.get -> int
 Nivara.Silk.QwenSilkConfig.SlidingWindow.init -> void
+static Nivara.AI.LayaPromptBuilder.BuildSequence(Nivara.AI.ILocalChatTokenizer! tokenizer, string! stateText, Nivara.AI.LayaQuestion! question, int maxLen = 512, int headMaxLen = 192, System.Collections.Generic.IReadOnlyList<int>? optionOrder = null, bool truncateLeft = false, System.Collections.Generic.IReadOnlyList<int>? stateIds = null) -> Nivara.AI.LayaSequence

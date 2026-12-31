@@ -11,7 +11,7 @@ namespace Nivara.AI;
 /// regex, and applies BPE merges. This reproduces HuggingFace token IDs exactly, which the
 /// Microsoft <c>BpeTokenizer</c> cannot (it has no byte-level normalizer/pretokenizer).
 /// </summary>
-public sealed class Gpt2BpeTokenizer
+public sealed class Gpt2BpeTokenizer : ILocalChatTokenizer
 {
     static readonly Regex BytePretoken = new(
         "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
