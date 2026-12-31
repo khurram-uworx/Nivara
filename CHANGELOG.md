@@ -16,9 +16,13 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Breaking
 
+- **Local chat tokenizer API**: `ILocalChatTokenizer` is the chat-tokenizer abstraction (`Gpt2BpeTokenizer` implements it). `LocalSilkChatBundle.Tokenizer` is now `ILocalChatTokenizer`. `LocalChatTemplateResolver.Resolve(...)` and `LayaPromptBuilder.BuildSequence(...)` take `ILocalChatTokenizer` instead of `Gpt2BpeTokenizer`. Existing `Gpt2BpeTokenizer` callers can pass the same instance; custom chat-tokenizer implementations should implement `ILocalChatTokenizer`. Baseline compat suppression covers the intentional `LayaPromptBuilder.BuildSequence` signature break.
+
 - **Sample CLI**: `--blas` is no longer a flag. OpenBLAS is `--openblas`. The OpenBLAS pool is `--openblas-threads`. `--threads` remains the Nivara row-block count and is valid only with `--openblas`. `NivaraInference` and `NivaraIncident` reject an unrecognized token that starts with `-` (`Unknown option '...'`). It is not dropped and not read as a mode. No alias.
 
 ### Added
+
+- **Embedded GGUF llama/SentencePiece tokenizer (Silk chat, witness-driven)**: `GgufModelProbe` recognizes supported `tokenizer.ggml.model=llama` metadata (`tokens` + `scores` + `token_type`, no merges, valid ids/lengths). `GgufTokenizerBuilder` reconstructs a SentencePiece model from GGUF metadata and loads it via `Microsoft.ML.Tokenizers.LlamaTokenizer`, enabling single-file GGUF `--chat` for supported-architecture models without `--tokenizer` when Silk is available. Ambiguous/incomplete metadata fails loudly; HF-dir and GGUF+`--tokenizer` flows remain unchanged.
 
 - **VDM heterogeneous nearest-outcome batches:** `NearestOutcomeVectorBatchItem` and `NearestOutcomeTextBatchItem` let one `OutcomeStore.DecideNearestOutcomeBatchAsync` call vary the option list, `k`, `minSupport`, `goal`, and epsilon policy per item. `VdmNearestOutcomeBatchItem` lets `VdmDecisionClient.DecideNearestOutcomeBatchAsync` decide named questions with different option sets in one call. `VdmNearestOutcomeVectorBatchItem` does the same from precomputed query vectors and does not embed. A shared `Random` advances in input order. The same seed on two items does not continue one sequence. Duplicate question ids are allowed. Neither batch runs a configured head. There is no 32-question cap and no item cap. An empty list returns an empty result.
 
