@@ -209,6 +209,7 @@ See `docs/adr/` for recorded decisions:
 - **ADR-011** (`docs/adr/011-public-api-gate-and-planning-surface.md`): PublicApiAnalyzers plus package validation gate the public surface; the query-planning model (`IQueryOperation`/`IQuerySource`/`QueryPlan`/`ToQueryPlan`) is internal, `ColumnExpression` remains a public expression value type with no public/protected `ResultType` setter, and `AggregationFunction` remains a supported extension seam.
 - **ADR-012** (`docs/adr/012-native-training-mixed-precision-contract.md`): Defines the Tier A mixed-precision native-training contract (native BF16/F16 storage at rest, F32 compute, F32 master/optimizer state for trainable native weights, post-step sync), defers Tier B narrow-compute training, and sets API/checkpoint/proving-ground acceptance gates for #1558-#1565.
 - **ADR-013** (`docs/adr/013-device-buffer-blas-seam.md`): Separates host-span CPU BLAS providers from a core-neutral, Extensions-implemented device-buffer GEMM/GEMV seam with explicit buffer ownership, queue synchronization, capability gates, and no hidden upload/download adapter.
+- **ADR-014** (`docs/adr/014-silk-attention-headdim-cap-and-fused-ctx-budget.md`): Raises Silk attention MAXHEADDIM to 128 and keeps fused decode O-proj ctx as a fixed 4096-element budget (indexed by `numHeads*headDim`) so headDim-128 models fit without regressing 64 KB local-memory fused paths.
 
 ## Agent Framework Workflow Patterns
 

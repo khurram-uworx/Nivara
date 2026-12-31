@@ -69,7 +69,12 @@ internal static class SilkKernels
     public const int GemvGroupCols = GemvGroupSize * GemvBlockCols;
 
     /// <summary>Compile-time bound on the attention kernel's per-thread accumulator tile.</summary>
-    public const int MaxHeadDim = 64;
+    public const int MaxHeadDim = 128;
+
+    /// <summary>Compile-time element budget for the fused decode O-proj context tile (<c>numHeads * headDim</c>).
+    /// Kept independent of <see cref="MaxHeadDim"/> so raising the per-lane headDim cap does not inflate the
+    /// per-head ctx allocation past 64 KB local-memory budgets (see ADR-014).</summary>
+    public const int MaxFusedCtxElements = 4096;
 
     /// <summary>Compile-time upper bound for fused LoRA GEMV local loraTmp array (#1546).</summary>
     public const int MaxLoraRank = 64;
@@ -512,8 +517,9 @@ internal static class SilkKernels
         #define BLOCK 4
         #define TILECOLS 64
         #define ROWSTRIDE 80
-        #define MAXHEADDIM 64
+        #define MAXHEADDIM 128
         #define ATTNGROUP 64
+        #define FUSED_MAX_CTX 4096
         #define GEMVLANES 32
         #define GEMVCOLS 128
         #define STAGED_NORM_MAX 4096
@@ -2647,7 +2653,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2658,7 +2664,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
             else
@@ -2670,12 +2676,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = acc[d * MAXHEADDIM + lane];
+                attnOut[outBase + dOffset + d] = acc[lane * MAXHEADDIM + d];
         }
 
 
@@ -2783,7 +2789,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2794,7 +2800,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * BF16_TO_F32(v[vBase + d]);
+                        acc[lane * MAXHEADDIM + d] += p * BF16_TO_F32(v[vBase + d]);
                 }
             }
             else
@@ -2806,12 +2812,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * BF16_TO_F32(v[vBase + d]);
+                        acc[lane * MAXHEADDIM + d] += p * BF16_TO_F32(v[vBase + d]);
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = (ushort)(as_uint(acc[d * MAXHEADDIM + lane]) >> 16);
+                attnOut[outBase + dOffset + d] = (ushort)(as_uint(acc[lane * MAXHEADDIM + d]) >> 16);
         }
 
 
@@ -2901,7 +2907,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2912,7 +2918,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
             else
@@ -2924,12 +2930,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = acc[d * MAXHEADDIM + lane];
+                attnOut[outBase + dOffset + d] = acc[lane * MAXHEADDIM + d];
         }
 
 
@@ -5517,37 +5523,33 @@ internal static class SilkKernels
             uint h = get_group_id(0);
             if (h >= numHeads) return;
             uint lid = get_local_id(0);
+            uint gsize = get_local_size(0);
 
-            float mx = -INFINITY;
-            float sum = 0.0f;
-            float accv_d = 0.0f;
-            bool active = lid < headDim;
-
-            for (uint cIdx = 0; cIdx < numChunks; ++cIdx)
+            for (uint d = lid; d < headDim; d += gsize)
             {
-                uint partialBase = h * numChunks + cIdx;
-                float mx_b = partialMx[partialBase];
-                float sum_b = partialSum[partialBase];
-                if (mx_b == -INFINITY || sum_b == 0.0f)
-                    continue;
+                float mx = -INFINITY;
+                float sum = 0.0f;
+                float accv_d = 0.0f;
 
-                float mx_new = mx > mx_b ? mx : mx_b;
-                float corr_a = (mx == -INFINITY) ? 0.0f : exp(mx - mx_new);
-                float corr_b = exp(mx_b - mx_new);
+                for (uint cIdx = 0; cIdx < numChunks; ++cIdx)
+                {
+                    uint partialBase = h * numChunks + cIdx;
+                    float mx_b = partialMx[partialBase];
+                    float sum_b = partialSum[partialBase];
+                    if (mx_b == -INFINITY || sum_b == 0.0f)
+                        continue;
 
-                sum = sum * corr_a + sum_b * corr_b;
-                if (active)
-                    accv_d = accv_d * corr_a + partialAccv[partialBase * MAXHEADDIM + lid] * corr_b;
-                mx = mx_new;
-            }
+                    float mx_new = mx > mx_b ? mx : mx_b;
+                    float corr_a = (mx == -INFINITY) ? 0.0f : exp(mx - mx_new);
+                    float corr_b = exp(mx_b - mx_new);
 
-            if (active)
-            {
+                    sum = sum * corr_a + sum_b * corr_b;
+                    accv_d = accv_d * corr_a + partialAccv[partialBase * MAXHEADDIM + d] * corr_b;
+                    mx = mx_new;
+                }
+
                 uint outBase = h * headDim;
-                if (mx == -INFINITY || sum == 0.0f)
-                    out[outBase + lid] = 0.0f;
-                else
-                    out[outBase + lid] = accv_d / sum;
+                out[outBase + d] = (mx == -INFINITY || sum == 0.0f) ? 0.0f : accv_d / sum;
             }
         }
 
@@ -7419,7 +7421,6 @@ internal static class SilkKernels
            ctx[] array, barriers, then does the O-projection (GEMV + residual) over hiddenDim
            output columns. No global context buffer is written. Only usable when the device
            exposes at least numHeads * ATTNGROUP work-items per group. */
-        #define FUSED_MAX_HEADS 64
         __kernel void decode_gqa_attention_oproj_fused(
             __global const float* q,
             __global const float* kCache,
@@ -7441,7 +7442,7 @@ internal static class SilkKernels
             uint head = lid / groupSizePerHead;
             uint lane = lid % groupSizePerHead;
 
-            __local float ctx[FUSED_MAX_HEADS * MAXHEADDIM];
+            __local float ctx[FUSED_MAX_CTX];
             __local float lmx[ATTNGROUP];
             __local float lsum[ATTNGROUP];
             __local float laccv[ATTNGROUP * MAXHEADDIM];
