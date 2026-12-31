@@ -10,6 +10,7 @@ public sealed class LocalSilkChatLoaderTests
     static readonly string QwenHfDir = Path.Combine(RepoRoot, "samples", "data", "qwen2.5-0.5b-instruct");
     static readonly string QwenGgufPath = @"C:\Users\khurram\.cache\huggingface\hub\models--Qwen--Qwen2.5-0.5B-Instruct-GGUF\snapshots\9217f5db79a29953eb74d5343926648285ec7e67\qwen2.5-0.5b-instruct-q4_k_m.gguf";
     static readonly string NegativeGgufPath = @"C:\Users\khurram\.cache\huggingface\hub\models--plasmova--Superintelligence-1-GGUF\snapshots\4d083ae48965e014b7b140615ef62cb32f1201ad\Superintelligence-1-Q4_K_M.gguf";
+    static readonly string MistralGgufPath = @"D:\models\TheBloke--Mistral-7B-Instruct-v0.1-GGUF\mistral-7b-instruct-v0.1.Q4_K_M.gguf";
 
     static bool HasQwenHfTokenizerFiles()
         => Directory.Exists(QwenHfDir)
@@ -258,6 +259,30 @@ public sealed class LocalSilkChatLoaderTests
         Assert.That(bundle.TemplateKind, Is.EqualTo(LocalChatTemplateKind.Qwen));
         bundle.ResetCache();
         var promptIds = bundle.EncodePrompt(bundle.RenderPrompt([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "Reply with one word: hello.")], true));
+        var argmax = bundle.PrefillArgmax(promptIds.ToArray());
+        Assert.That(argmax, Is.Not.Null);
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Load_MistralGgufWithoutTokenizerPath_EmbeddedTokenizer_ReturnsRunnableSilkBundle()
+    {
+        if (!File.Exists(MistralGgufPath))
+            Assert.Ignore($"Mistral GGUF not found: {MistralGgufPath}");
+        try { using var probe = new SilkRuntime(); }
+        catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
+
+        using var bundle = LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+        {
+            ModelPath = MistralGgufPath,
+            Template = "auto"
+        });
+
+        Assert.That(bundle.Spec.SourceKind, Is.EqualTo(LocalModelSourceKind.Gguf));
+        Assert.That(bundle.Spec.EmbeddedTokenizer.IsSupported, Is.True);
+        Assert.That(bundle.Spec.EmbeddedTokenizer.Kind, Is.EqualTo(GgufEmbeddedTokenizerKind.LlamaSentencePiece));
+        Assert.That(bundle.TemplateKind, Is.EqualTo(LocalChatTemplateKind.Mistral));
+        var promptIds = bundle.EncodePrompt(bundle.RenderPrompt([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "Hello")], true));
         var argmax = bundle.PrefillArgmax(promptIds.ToArray());
         Assert.That(argmax, Is.Not.Null);
     }
