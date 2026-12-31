@@ -122,7 +122,7 @@ public class QuantizationKnobTests
         Assert.That(QuantizationKnob.ToCliValue(SilkWeightQuantization.None), Is.EqualTo("none"));
         Assert.That(QuantizationKnob.ToCliValue(SilkWeightQuantization.Int8Block32), Is.EqualTo("int8"));
         Assert.That(QuantizationKnob.ToCliValue(SilkWeightQuantization.Int4Block32), Is.EqualTo("int4"));
-        Assert.That(QuantizationKnob.ToCliValue(SilkWeightQuantization.Q4K), Is.EqualTo("q4k"));
+        Assert.That(QuantizationKnob.ToCliValue(SilkWeightQuantization.GgufRawQuantized), Is.EqualTo("gguf-raw"));
     }
 
     [Test]

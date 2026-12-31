@@ -39,7 +39,7 @@ public sealed class SilkQwenGgufSyntheticDiagTests
                 RopeTheta = 10000f
             };
 
-            using var runner = new SilkQwenGpuRunner(runtime, config, ggufTensors, "synthetic", SilkWeightQuantization.Q4K);
+            using var runner = new SilkQwenGpuRunner(runtime, config, ggufTensors, "synthetic", SilkWeightQuantization.GgufRawQuantized);
             int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
             int tok = runner.ForwardPrefillArgmax(prompt);
             Assert.That(tok, Is.InRange(0, vocab - 1));
@@ -87,8 +87,8 @@ public sealed class SilkQwenGgufSyntheticDiagTests
             };
 
             int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
-            using var logitsRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
-            using var argmaxRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
+            using var logitsRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.GgufRawQuantized);
+            using var argmaxRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.GgufRawQuantized);
 
             int seedLogits = logitsRunner.ForwardPrefillArgmax(prompt);
             int seedArgmax = argmaxRunner.ForwardPrefillArgmax(prompt);
@@ -134,7 +134,7 @@ public sealed class SilkQwenGgufSyntheticDiagTests
                 RopeTheta = 10000f
             };
 
-            using var runner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
+            using var runner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.GgufRawQuantized);
             int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
             int tok = runner.ForwardPrefillArgmax(prompt);
 
@@ -323,8 +323,8 @@ public sealed class SilkQwenGgufSyntheticDiagTests
             var tensors = BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers);
             int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
 
-            using var off = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.Q4K, SilkFlashDecodeMode.Off, 256);
-            using var on = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.Q4K, SilkFlashDecodeMode.On, 4);
+            using var off = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.GgufRawQuantized, SilkFlashDecodeMode.Off, 256);
+            using var on = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.GgufRawQuantized, SilkFlashDecodeMode.On, 4);
 
             int tokOff = off.ForwardPrefillArgmax(prompt);
             int tokOn = on.ForwardPrefillArgmax(prompt);

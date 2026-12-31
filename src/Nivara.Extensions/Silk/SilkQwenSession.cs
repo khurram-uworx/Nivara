@@ -30,8 +30,8 @@ public sealed class SilkQwenSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
-        if (quantization != SilkWeightQuantization.Q4K)
-            throw new NotSupportedException($"GGUF raw path requires {nameof(SilkWeightQuantization.Q4K)} quantization mode. Got '{quantization}'.");
+        if (quantization != SilkWeightQuantization.GgufRawQuantized)
+            throw new NotSupportedException($"GGUF raw path requires {nameof(SilkWeightQuantization.GgufRawQuantized)} quantization mode. Got '{quantization}'.");
 
         this.runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         this.runner = SilkQwenGpuRunner.FromGguf(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
@@ -146,7 +146,7 @@ public sealed class SilkQwenSession : IDisposable
     /// are dequantized to F32 for execution. Unsupported tensor types fail loudly.
     /// </remarks>
     public static SilkQwenSession OpenGguf(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
-        => new(config, ggufPath, SilkWeightQuantization.Q4K, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
+        => new(config, ggufPath, SilkWeightQuantization.GgufRawQuantized, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
     /// Opens a Qwen Silk session backed by native GGUF Q4_K_M weights.
