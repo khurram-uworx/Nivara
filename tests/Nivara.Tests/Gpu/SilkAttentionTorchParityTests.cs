@@ -152,4 +152,43 @@ public sealed class SilkAttentionTorchParityTests
         TestHelpers.AssertTensorEqual(expected, actual, label: "Silk CausalGqaAttention self-causal");
         ReleaseAll(silk, sq, sk, sv, so);
     }
+
+    [Test]
+    public void BatchedAttention_HeadDim128_GlobalAndSliding_RunsFinite()
+    {
+        const int batch = 1;
+        const int seqLen = 8;
+        const int numHeads = 4;
+        const int headDim = 128;
+        const float scale = 0.08838834764831845f; // 1/sqrt(128)
+
+        int dModel = numHeads * headDim;
+        var rng = new Random(2143);
+        var q = new float[batch * seqLen * dModel];
+        var k = new float[q.Length];
+        var v = new float[q.Length];
+        var mask = new float[batch * seqLen];
+        for (int i = 0; i < q.Length; i++) { q[i] = (float)(rng.NextDouble() - 0.5) * 0.1f; k[i] = (float)(rng.NextDouble() - 0.5) * 0.1f; v[i] = (float)(rng.NextDouble() - 0.5) * 0.1f; }
+        for (int i = 0; i < mask.Length; i++) mask[i] = 1f;
+        mask[seqLen - 1] = 0f;
+        mask[seqLen - 2] = 0f;
+
+        foreach (int band in new[] { -1, 2 })
+        {
+            using var silk = Device();
+            nint sq = Upload(silk, q);
+            nint sk = Upload(silk, k);
+            nint sv = Upload(silk, v);
+            nint sm = Upload(silk, mask);
+            nint so = silk.Allocate(q.Length);
+            SilkLauncher.Attention(silk, sq, sk, sv, sm, so, batch, seqLen, numHeads, headDim, band, scale);
+            silk.Finish();
+            var actual = silk.Download(so, q.Length);
+            ReleaseAll(silk, sq, sk, sv, sm, so);
+
+            Assert.That(actual.Any(float.IsNaN), Is.False, $"band={band}: NaN in output");
+            Assert.That(actual.Any(float.IsInfinity), Is.False, $"band={band}: Inf in output");
+            Assert.That(actual.Any(x => x != 0f), Is.True, $"band={band}: output unexpectedly all zeros");
+        }
+    }
 }
