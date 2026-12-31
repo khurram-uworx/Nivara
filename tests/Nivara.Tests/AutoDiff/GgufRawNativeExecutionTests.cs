@@ -71,6 +71,116 @@ public sealed class GgufRawNativeExecutionTests
         AssertVecClose(actual, expected, 1e-2f);
     }
 
+    [Test]
+    [Category("Gpu")]
+    public void TinyF16Model_PrefillAndDecode_ProduceInRangeTokens_WhenOpenClAvailable()
+        => AssertTinyModelRuns(GgmlType.F16);
+
+    [Test]
+    [Category("Gpu")]
+    public void TinyBf16Model_PrefillAndDecode_ProduceInRangeTokens_WhenOpenClAvailable()
+        => AssertTinyModelRuns(GgmlType.BF16);
+
+    [Test]
+    [Category("Gpu")]
+    public void TinyQ4_0Model_PrefillAndDecode_ProduceInRangeTokens_WhenOpenClAvailable()
+        => AssertTinyModelRuns(GgmlType.Q4_0);
+
+    static void AssertTinyModelRuns(GgmlType projectionType)
+    {
+        using SilkRuntime runtime = OpenRuntime();
+        const int hidden = 32;
+        const int inter = 64;
+        const int heads = 4;
+        const int kvHeads = 2;
+        const int vocab = 16;
+        var tensors = BuildTinyModel(hidden, inter, heads, kvHeads, vocab, projectionType);
+        var config = new QwenSilkConfig
+        {
+            VocabSize = vocab,
+            HiddenSize = hidden,
+            IntermediateSize = inter,
+            NumAttentionHeads = heads,
+            NumKeyValueHeads = kvHeads,
+            NumHiddenLayers = 1,
+            MaxPositionEmbeddings = 32,
+            RmsNormEps = 1e-6f,
+            RopeTheta = 10000f
+        };
+
+        using var runner = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic-native", SilkWeightQuantization.GgufRawQuantized);
+        int first = runner.ForwardPrefillArgmax([1, 2, 3, 4]);
+        Assert.That(first, Is.InRange(0, vocab - 1));
+        int second = runner.ForwardCachedArgmax(first, 4);
+        Assert.That(second, Is.InRange(0, vocab - 1));
+    }
+
+    static Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> BuildTinyModel(int hidden, int inter, int heads, int kvHeads, int vocab, GgmlType projectionType)
+    {
+        int kvDim = (hidden / heads) * kvHeads;
+        var map = new Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)>(StringComparer.Ordinal);
+        AddF32(map, "model.embed_tokens.weight", [vocab, hidden]);
+        AddF32(map, "model.norm.weight", [hidden]);
+        AddF32(map, "model.layers.0.input_layernorm.weight", [hidden]);
+        AddF32(map, "model.layers.0.post_attention_layernorm.weight", [hidden]);
+        AddF32(map, "model.layers.0.self_attn.q_proj.bias", [hidden]);
+        AddF32(map, "model.layers.0.self_attn.k_proj.bias", [kvDim]);
+        AddF32(map, "model.layers.0.self_attn.v_proj.bias", [kvDim]);
+        AddProjection(map, "model.layers.0.self_attn.q_proj.weight", hidden, hidden, projectionType);
+        AddProjection(map, "model.layers.0.self_attn.k_proj.weight", kvDim, hidden, projectionType);
+        AddProjection(map, "model.layers.0.self_attn.v_proj.weight", kvDim, hidden, projectionType);
+        AddProjection(map, "model.layers.0.self_attn.o_proj.weight", hidden, hidden, projectionType);
+        AddProjection(map, "model.layers.0.mlp.gate_proj.weight", inter, hidden, projectionType);
+        AddProjection(map, "model.layers.0.mlp.up_proj.weight", inter, hidden, projectionType);
+        AddProjection(map, "model.layers.0.mlp.down_proj.weight", hidden, inter, projectionType);
+        return map;
+    }
+
+    static void AddF32(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape)
+    {
+        int n = shape.Aggregate(1, (a, b) => a * b);
+        var bytes = new byte[n * sizeof(float)];
+        for (int i = 0; i < n; i++)
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), ((i % 11) - 5) * 0.02f);
+        map[name] = (new GgufTensorInfo(name, shape.Select(d => (ulong)d).Reverse().ToArray(), GgmlType.F32, 0), bytes, shape);
+    }
+
+    static void AddProjection(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int outDim, int inDim, GgmlType type)
+    {
+        int[] shape = [outDim, inDim];
+        ulong[] dims = [(ulong)inDim, (ulong)outDim];
+        byte[] raw = type switch
+        {
+            GgmlType.F16 => NarrowRowMajor(outDim, inDim, static v => BitConverter.HalfToUInt16Bits((Half)v)),
+            GgmlType.BF16 => NarrowRowMajor(outDim, inDim, static v => (ushort)(BitConverter.SingleToUInt32Bits(v) >> 16)),
+            GgmlType.Q4_0 => Q4_0Raw(outDim, inDim),
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported synthetic projection type.")
+        };
+        map[name] = (new GgufTensorInfo(name, dims, type, 0), raw, shape);
+    }
+
+    static byte[] NarrowRowMajor(int rows, int cols, Func<float, ushort> narrow)
+    {
+        var raw = new byte[rows * cols * sizeof(ushort)];
+        for (int i = 0; i < rows * cols; i++)
+            BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(i * sizeof(ushort)), narrow(((i % 13) - 6) * 0.05f));
+        return raw;
+    }
+
+    static byte[] Q4_0Raw(int outDim, int inDim)
+    {
+        int blocks = inDim / 32;
+        var raw = new byte[outDim * blocks * 18];
+        for (int block = 0; block < outDim * blocks; block++)
+        {
+            var span = raw.AsSpan(block * 18, 18);
+            BinaryPrimitives.WriteUInt16LittleEndian(span, BitConverter.HalfToUInt16Bits((Half)0.05f));
+            for (int j = 0; j < 16; j++)
+                span[2 + j] = (byte)((j & 0xF) | (((j + 1) & 0xF) << 4));
+        }
+        return raw;
+    }
+
     static SilkRuntime OpenRuntime()
     {
         try

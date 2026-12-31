@@ -141,8 +141,8 @@ public sealed class SilkQwenSession : IDisposable
     /// Opens a Qwen Silk session backed by a GGUF model using the raw GGUF weight path.
     /// </summary>
     /// <remarks>
-    /// Stores decoder-supported GGUF tensor types via the Silk raw GGUF path. Q4_K/Q5_0/Q6_K/Q8_0 projections stay in native quantized buffers.
-    /// F16, BF16, and Q4_0 are intentionally dequantized to F32 for execution. Unsupported tensor types fail loudly.
+    /// Stores decoder-supported GGUF tensor types via the Silk raw GGUF path. Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 projections stay in native raw buffers.
+    /// F16 and BF16 projections stay in transposed 16-bit buffers. Unsupported tensor types fail loudly.
     /// </remarks>
     public static SilkQwenSession OpenGguf(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
         => new(config, ggufPath, SilkWeightQuantization.GgufRawQuantized, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
@@ -162,7 +162,7 @@ public sealed class SilkQwenSession : IDisposable
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
-    /// <summary>Gets whether the GGUF raw path is active. Native quantized GEMM/GEMV covers Q4_K/Q5_0/Q6_K/Q8_0; F16/BF16/Q4_0 are intentionally executed as dequantized F32.</summary>
+    /// <summary>Gets whether the GGUF raw path is active. Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 and F16/BF16 projections execute from native buffers; embedding gather still uses F32.</summary>
     public bool UsesF32PrefillFallback => runner.UsesF32PrefillFallback;
 
     /// <summary>Enables per-phase cached-decode profiling on the underlying runner.</summary>
