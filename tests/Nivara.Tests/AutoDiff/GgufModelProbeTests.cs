@@ -404,6 +404,30 @@ public class GgufModelProbeTests
     }
 
     [Test]
+    public void ProbeHfDirectory_MistralArchitecture_UniformSlidingWindow_AcceptsBaseline()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            // Real witness shape: mistralai/Mistral-7B-Instruct-v0.1 config.json
+            // model_type=mistral, MistralForCausalLM, sliding_window=4096, no use_sliding_window.
+            WriteHfDir(dir, modelType: "mistral", architectures: "MistralForCausalLM", attentionBias: false,
+                extraConfigFields: "\"sliding_window\":4096");
+
+            var spec = GgufModelProbe.Probe(dir);
+
+            Assert.That(spec.Architecture, Is.EqualTo("mistral"));
+            Assert.That(spec.SlidingWindow, Is.EqualTo(4096));
+            Assert.That(spec.DetectedCapabilities, Does.Contain("sliding-window=4096"));
+            Assert.That(spec.DetectedCapabilities, Does.Contain("llama-family-baseline"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
     public void ProbeHfDirectory_ActiveUniformSlidingWindow_AcceptsBaseline()
     {
         var dir = CreateTempDir();

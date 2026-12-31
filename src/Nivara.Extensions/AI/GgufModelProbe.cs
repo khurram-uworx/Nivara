@@ -51,7 +51,8 @@ public static class GgufModelProbe
     static readonly HashSet<string> SupportedArchitectures = new(StringComparer.Ordinal)
     {
         "llama",
-        "qwen2"
+        "qwen2",
+        "mistral"
     };
 
     static readonly HashSet<string> SupportedGlobalTensorNames = new(StringComparer.Ordinal)
@@ -667,7 +668,7 @@ public static class GgufModelProbe
 
         if (!SupportedArchitectures.Contains(modelType))
         {
-            issues.Add($"unsupported HF model_type '{modelType}' in '{source}' (supported baseline architectures for Llama-family mapping: llama, qwen2)");
+            issues.Add($"unsupported HF model_type '{modelType}' in '{source}' (supported baseline architectures for Llama-family mapping: llama, qwen2, mistral)");
         }
 
         if (root.TryGetProperty("architectures", out var archs) && archs.ValueKind == JsonValueKind.Array)
@@ -679,8 +680,10 @@ public static class GgufModelProbe
                 string? archName = item.GetString();
                 if (string.IsNullOrWhiteSpace(archName))
                     continue;
-                if (!archName.Contains("LlamaForCausalLM", StringComparison.Ordinal) && !archName.Contains("Qwen2ForCausalLM", StringComparison.Ordinal))
-                    issues.Add($"unsupported HF architecture '{archName}' in '{source}' (supported baseline: LlamaForCausalLM/Qwen2ForCausalLM)");
+                if (!archName.Contains("LlamaForCausalLM", StringComparison.Ordinal)
+                    && !archName.Contains("Qwen2ForCausalLM", StringComparison.Ordinal)
+                    && !archName.Contains("MistralForCausalLM", StringComparison.Ordinal))
+                    issues.Add($"unsupported HF architecture '{archName}' in '{source}' (supported baseline: LlamaForCausalLM/Qwen2ForCausalLM/MistralForCausalLM)");
             }
         }
 
