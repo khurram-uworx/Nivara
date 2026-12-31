@@ -2369,9 +2369,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 Wv = UploadT(owner, tensors, $"{p}.self_attn.v_proj.weight");
                 Wo = UploadT(owner, tensors, $"{p}.self_attn.o_proj.weight");
             }
-            QBias = UploadBias(owner, tensors, $"{p}.self_attn.q_proj.bias");
-            KBias = UploadBias(owner, tensors, $"{p}.self_attn.k_proj.bias");
-            VBias = UploadBias(owner, tensors, $"{p}.self_attn.v_proj.bias");
+            QBias = UploadBiasOptional(owner, tensors, $"{p}.self_attn.q_proj.bias", owner.qDim);
+            KBias = UploadBiasOptional(owner, tensors, $"{p}.self_attn.k_proj.bias", owner.kvDim);
+            VBias = UploadBiasOptional(owner, tensors, $"{p}.self_attn.v_proj.bias", owner.kvDim);
             if (owner.int8Weights)
             {
                 var (wg, sg) = UploadTInt8(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
@@ -2404,6 +2404,19 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             nint buf = owner.runtime.Allocate(t.Data.Length);
             owner.runtime.Upload(buf, t.Data);
             return buf;
+        }
+
+        static nint UploadBiasOptional(SilkQwenGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, int length)
+        {
+            if (!tensors.TryGetValue(key, out var t))
+            {
+                nint buf = owner.runtime.Allocate(length);
+                owner.runtime.Upload(buf, new float[length]);
+                return buf;
+            }
+            nint z = owner.runtime.Allocate(t.Data.Length);
+            owner.runtime.Upload(z, t.Data);
+            return z;
         }
 
         static nint Upload(SilkQwenGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key)
@@ -2509,9 +2522,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 Wv = UploadTBf16(owner, tensors, $"{p}.self_attn.v_proj.weight");
                 Wo = UploadTBf16(owner, tensors, $"{p}.self_attn.o_proj.weight");
             }
-            QBias = UploadBiasFloat(owner, tensors, $"{p}.self_attn.q_proj.bias");
-            KBias = UploadBiasFloat(owner, tensors, $"{p}.self_attn.k_proj.bias");
-            VBias = UploadBiasFloat(owner, tensors, $"{p}.self_attn.v_proj.bias");
+            QBias = UploadBiasFloatOptional(owner, tensors, $"{p}.self_attn.q_proj.bias", owner.qDim);
+            KBias = UploadBiasFloatOptional(owner, tensors, $"{p}.self_attn.k_proj.bias", owner.kvDim);
+            VBias = UploadBiasFloatOptional(owner, tensors, $"{p}.self_attn.v_proj.bias", owner.kvDim);
             if (owner.int8Weights)
             {
                 var (wg, sg) = UploadTBf16Int8(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
@@ -2585,9 +2598,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 WvF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.v_proj.weight");
                 WoF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.o_proj.weight");
             }
-            QBias = UploadFloat(owner, tensors, $"{p}.self_attn.q_proj.bias");
-            KBias = UploadFloat(owner, tensors, $"{p}.self_attn.k_proj.bias");
-            VBias = UploadFloat(owner, tensors, $"{p}.self_attn.v_proj.bias");
+            QBias = UploadOptionalFloat(owner, tensors, $"{p}.self_attn.q_proj.bias", owner.qDim);
+            KBias = UploadOptionalFloat(owner, tensors, $"{p}.self_attn.k_proj.bias", owner.kvDim);
+            VBias = UploadOptionalFloat(owner, tensors, $"{p}.self_attn.v_proj.bias", owner.kvDim);
             if (owner.int8Weights)
             {
                 var (wg, sg) = UploadTHalfInt8(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
@@ -2625,6 +2638,21 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             nint buf = owner.runtime.Allocate(f.Length);
             owner.runtime.Upload(buf, f);
             return buf;
+        }
+
+        static nint UploadOptionalFloat(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key, int length)
+        {
+            if (!tensors.TryGetValue(key, out var t))
+            {
+                nint buf = owner.runtime.Allocate(length);
+                owner.runtime.Upload(buf, new float[length]);
+                return buf;
+            }
+            var f = new float[t.Data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)t.Data[i];
+            nint z = owner.runtime.Allocate(f.Length);
+            owner.runtime.Upload(z, f);
+            return z;
         }
 
         static nint UploadTHalf(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key)
@@ -2675,6 +2703,21 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         }
         static nint UploadBiasFloat(SilkQwenGpuRunner owner, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, string key)
             => UploadFloat(owner, tensors, key);
+
+        static nint UploadBiasFloatOptional(SilkQwenGpuRunner owner, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, string key, int length)
+        {
+            if (!tensors.TryGetValue(key, out var t))
+            {
+                nint buf = owner.runtime.Allocate(length);
+                owner.runtime.Upload(buf, new float[length]);
+                return buf;
+            }
+            var f = new float[t.Data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)t.Data[i];
+            nint z = owner.runtime.Allocate(f.Length);
+            owner.runtime.Upload(z, f);
+            return z;
+        }
         static nint UploadTBf16(SilkQwenGpuRunner owner, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, string key)
         {
             var data = WeightLayout.Transposed(tensors, key, "Silk");
