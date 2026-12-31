@@ -59,6 +59,28 @@ public sealed class SilkQwenGgufRealSmokeTests
         AssertRealSmoke(ggufPath);
     }
 
+    [Test]
+    [Category("Gpu")]
+    public void OpenGguf_RealQwen25Q5_0_PrefillAndDecode_WhenArtifactPresent()
+    {
+        string? ggufPath = ResolveWitnessPath("qwen2.5-0.5b-instruct-q5_0.gguf");
+        if (ggufPath is null)
+            Assert.Ignore(WitnessMissingMessage("qwen2.5-0.5b-instruct-q5_0.gguf"));
+
+        AssertRealSmoke(ggufPath);
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void OpenGguf_RealQwen25Q6_K_PrefillAndDecode_WhenArtifactPresent()
+    {
+        string? ggufPath = ResolveWitnessPath("qwen2.5-0.5b-instruct-q6_k.gguf");
+        if (ggufPath is null)
+            Assert.Ignore(WitnessMissingMessage("qwen2.5-0.5b-instruct-q6_k.gguf"));
+
+        AssertRealSmoke(ggufPath);
+    }
+
     static void AssertRealSmoke(string ggufPath)
     {
         var config = LoadSilkConfig(ggufPath);
