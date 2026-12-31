@@ -142,7 +142,7 @@ public sealed class SilkQwenSession : IDisposable
     /// </summary>
     /// <remarks>
     /// Stores decoder-supported GGUF tensor types via the Silk raw GGUF path. Q4_K/Q5_0/Q6_K/Q8_0 projections stay in native quantized buffers.
-    /// F16, BF16, and Q4_0 are intentionally dequantized to F32 for execution (<see cref="GgufRawWeightPolicy"/>). Unsupported tensor types fail loudly.
+    /// F16, BF16, and Q4_0 are intentionally dequantized to F32 for execution. Unsupported tensor types fail loudly.
     /// </remarks>
     public static SilkQwenSession OpenGguf(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
         => new(config, ggufPath, SilkWeightQuantization.GgufRawQuantized, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
