@@ -116,17 +116,27 @@ public sealed class GgufTokenizerBuilderTests
         Assert.That(tokenizer.TokenId("</s>"), Is.EqualTo(2));
         Assert.That(tokenizer.TokenId("<unk>"), Is.EqualTo(0));
 
-        // Reference IDs from Microsoft.ML.Tokenizers LlamaTokenizer over the original Mistral tokenizer.model.
-        Assert.That(tokenizer.Encode("Hello world"), Is.EqualTo(new[] { 22557, 1526 }));
-        Assert.That(tokenizer.Encode("Hello"), Is.EqualTo(new[] { 22557 }));
-        Assert.That(tokenizer.Encode(" hello"), Is.EqualTo(new[] { 28705, 6312, 28709 }));
-        Assert.That(tokenizer.Encode("The quick brown fox jumps over the lazy dog."),
-            Is.EqualTo(new[] { 415, 2936, 9060, 285, 1142, 461, 10575, 754, 272, 17898, 3914, 28723 }));
-        Assert.That(tokenizer.Encode("[INST] Hello [/INST]"),
-            Is.EqualTo(new[] { 733, 16289, 28793, 22557, 733, 28748, 16289, 28793 }));
+        // Reference IDs from Microsoft.ML.Tokenizers LlamaTokenizer (v3.0.0) over the original
+        // Mistral tokenizer.model, matched by the GGUF-reconstructed SentencePiece proto.
+        var cases = new (string Text, int[] Ids)[]
+        {
+            ("Hello world", [22557, 1526]),
+            ("Hello", [22557]),
+            (" hello", [28705, 6312, 28709]),
+            ("hello", [6312, 28709]),
+            ("The quick brown fox jumps over the lazy dog.", [415, 2936, 9060, 285, 1142, 461, 10575, 754, 272, 17898, 3914, 28723]),
+            ("[INST] Hello [/INST]", [733, 16289, 28793, 22557, 733, 28748, 16289, 28793]),
+            ("Line1\nLine2", [9127, 28740, 13, 4010, 28750]),
+            ("Symbols: #, @, 123!", [19775, 28713, 28747, 422, 28725, 802, 28725, 28705, 28740, 28750, 28770, 28808]),
+            ("Café naïve résumé", [334, 2015, 28797, 1879, 28920, 333, 11310, 383, 28797]),
+        };
 
-        var decoded = tokenizer.Decode(tokenizer.Encode("Hello world"));
-        Assert.That(decoded, Is.EqualTo("Hello world"));
+        foreach (var (text, expected) in cases)
+        {
+            var actual = tokenizer.Encode(text);
+            Assert.That(actual, Is.EqualTo(expected), $"Encode mismatch for: {text}");
+            Assert.That(tokenizer.Decode(actual), Is.EqualTo(text), $"Decode round-trip mismatch for: {text}");
+        }
     }
 
     [Test]
