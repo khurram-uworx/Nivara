@@ -82,7 +82,7 @@ public sealed class GgufTokenizerBuilderTests
     }
 
     [Test]
-    public void BuildGpt2BpeTokenizer_LlamaModel_FailsLoudly()
+    public void BuildGpt2BpeTokenizer_LlamaModel_MissingScores_FailsLoudly()
     {
         var metadata = SupportedMetadata();
         metadata["tokenizer.ggml.model"] = "llama";
@@ -90,8 +90,72 @@ public sealed class GgufTokenizerBuilderTests
 
         var ex = Assert.Throws<NotSupportedException>(() => GgufTokenizerBuilder.BuildGpt2BpeTokenizer(metadata, "test.gguf"));
 
-        Assert.That(ex!.Message, Does.Contain("llama").IgnoreCase);
-        Assert.That(ex.Message, Does.Contain("unsupported").IgnoreCase);
+        Assert.That(ex!.Message, Does.Contain("scores").IgnoreCase);
+        Assert.That(ex.Message, Does.Contain("llama").IgnoreCase);
+    }
+
+    [Test]
+    public void BuildEmbeddedTokenizer_LlamaMistralWitness_BuildsTokenizerWithExpectedIds()
+    {
+        const string path = @"D:\models\TheBloke--Mistral-7B-Instruct-v0.1-GGUF\mistral-7b-instruct-v0.1.Q4_K_M.gguf";
+        if (!File.Exists(path))
+            Assert.Ignore($"Mistral GGUF witness not present: {path}");
+
+        using var stream = File.OpenRead(path);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        var container = GgufReader.ReadContainer(reader, path);
+
+        var spec = GgufModelProbe.ProbeGguf(container, path);
+        Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.True);
+        Assert.That(spec.EmbeddedTokenizer.Kind, Is.EqualTo(GgufEmbeddedTokenizerKind.LlamaSentencePiece));
+        Assert.That(spec.EmbeddedTokenizer.Model, Is.EqualTo("llama"));
+
+        var tokenizer = GgufTokenizerBuilder.BuildEmbeddedTokenizer(container.Metadata, path);
+
+        Assert.That(tokenizer.TokenId("<s>"), Is.EqualTo(1));
+        Assert.That(tokenizer.TokenId("</s>"), Is.EqualTo(2));
+        Assert.That(tokenizer.TokenId("<unk>"), Is.EqualTo(0));
+
+        // Reference IDs from Microsoft.ML.Tokenizers LlamaTokenizer over the original Mistral tokenizer.model.
+        Assert.That(tokenizer.Encode("Hello world"), Is.EqualTo(new[] { 22557, 1526 }));
+        Assert.That(tokenizer.Encode("Hello"), Is.EqualTo(new[] { 22557 }));
+        Assert.That(tokenizer.Encode(" hello"), Is.EqualTo(new[] { 28705, 6312, 28709 }));
+        Assert.That(tokenizer.Encode("The quick brown fox jumps over the lazy dog."),
+            Is.EqualTo(new[] { 415, 2936, 9060, 285, 1142, 461, 10575, 754, 272, 17898, 3914, 28723 }));
+        Assert.That(tokenizer.Encode("[INST] Hello [/INST]"),
+            Is.EqualTo(new[] { 733, 16289, 28793, 22557, 733, 28748, 16289, 28793 }));
+
+        var decoded = tokenizer.Decode(tokenizer.Encode("Hello world"));
+        Assert.That(decoded, Is.EqualTo("Hello world"));
+    }
+
+    [Test]
+    public void BuildEmbeddedTokenizer_LlamaWithMerges_FailsLoudlyAsAmbiguous()
+    {
+        var metadata = LlamaMetadata();
+        metadata["tokenizer.ggml.merges"] = new object?[] { "a b" };
+
+        var ex = Assert.Throws<NotSupportedException>(() => GgufTokenizerBuilder.BuildEmbeddedTokenizer(metadata, "test.gguf"));
+
+        Assert.That(ex!.Message, Does.Contain("ambiguous").IgnoreCase);
+        Assert.That(ex.Message, Does.Contain("llama").IgnoreCase);
+    }
+
+    static Dictionary<string, object?> LlamaMetadata()
+    {
+        var tokens = new object?[] { "<unk>", "<s>", "</s>", "▁he", "llo", "▁world" };
+        var scores = new object?[] { 0f, 0f, 0f, -1f, -2f, -3f };
+        var tokenTypes = new object?[] { 2, 3, 3, 1, 1, 1 };
+        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["tokenizer.ggml.model"] = "llama",
+            ["tokenizer.ggml.tokens"] = tokens,
+            ["tokenizer.ggml.scores"] = scores,
+            ["tokenizer.ggml.token_type"] = tokenTypes,
+            ["tokenizer.ggml.bos_token_id"] = 1,
+            ["tokenizer.ggml.eos_token_id"] = 2,
+            ["tokenizer.ggml.unknown_token_id"] = 0,
+        };
     }
 
     static Dictionary<string, object?> SupportedMetadata()

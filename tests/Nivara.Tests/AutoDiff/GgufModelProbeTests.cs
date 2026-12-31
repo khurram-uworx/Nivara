@@ -583,12 +583,12 @@ public class GgufModelProbeTests
     }
 
     [Test]
-    public void ProbeGguf_EmbeddedTokenizerCapability_LlamaStyle_FailsCapability()
+    public void ProbeGguf_EmbeddedTokenizerCapability_LlamaMissingScores_FailsCapability()
     {
         var dir = CreateTempDir();
         try
         {
-            var path = Path.Combine(dir, "llama-style.gguf");
+            var path = Path.Combine(dir, "llama-missing-scores.gguf");
             var (tokens, _, tokenTypes) = MinimalTokenizerMetadata();
             WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
                 tokenizerModel: "llama", tokenizerTokens: tokens, tokenizerMerges: null, tokenizerTokenTypes: tokenTypes,
@@ -598,7 +598,8 @@ public class GgufModelProbeTests
 
             Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
             Assert.That(spec.EmbeddedTokenizer.Model, Is.EqualTo("llama"));
-            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("SentencePiece/llama-style").IgnoreCase);
+            Assert.That(spec.EmbeddedTokenizer.Kind, Is.EqualTo(GgufEmbeddedTokenizerKind.LlamaSentencePiece));
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("scores").IgnoreCase);
         }
         finally
         {
@@ -623,6 +624,56 @@ public class GgufModelProbeTests
             Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
             Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("pretokenizer").IgnoreCase);
             Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("unknown-pre"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_LlamaSupported_Succeeds()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "llama-supported.gguf");
+            var (tokens, _, tokenTypes) = MinimalTokenizerMetadata();
+            var scores = tokens.Select(_ => -1.0f).ToArray();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "llama", tokenizerTokens: tokens, tokenizerMerges: null, tokenizerTokenTypes: tokenTypes,
+                tokenizerPre: null, bosTokenId: 1, eosTokenId: 2, tokenizerScores: scores);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.True);
+            Assert.That(spec.EmbeddedTokenizer.Kind, Is.EqualTo(GgufEmbeddedTokenizerKind.LlamaSentencePiece));
+            Assert.That(spec.EmbeddedTokenizer.Model, Is.EqualTo("llama"));
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("llama").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_LlamaWithMerges_FailsAsAmbiguous()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "llama-merges.gguf");
+            var (tokens, merges, tokenTypes) = MinimalTokenizerMetadata();
+            var scores = tokens.Select(_ => -1.0f).ToArray();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "llama", tokenizerTokens: tokens, tokenizerMerges: merges, tokenizerTokenTypes: tokenTypes,
+                tokenizerPre: null, bosTokenId: 1, eosTokenId: 2, tokenizerScores: scores);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("ambiguous").IgnoreCase);
         }
         finally
         {
@@ -730,7 +781,8 @@ public class GgufModelProbeTests
         int? padTokenId = null,
         string? chatTemplate = null,
         GgmlType? tensorType = null,
-        uint? extraMetadataUInt = null)
+        uint? extraMetadataUInt = null,
+        float[]? tokenizerScores = null)
     {
         using var stream = File.Create(path);
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
@@ -784,6 +836,15 @@ public class GgufModelProbeTests
             foreach (var v in values) writer.Write(v);
         }
         ));
+        void AddFloatArray(string k, float[] values) => metadata.Add((k, () =>
+        {
+            WString(writer, k);
+            writer.Write((uint)GgufValueType.Array);
+            writer.Write((uint)GgufValueType.Float32);
+            writer.Write((ulong)values.Length);
+            foreach (var v in values) writer.Write(v);
+        }
+        ));
 
         AddString("general.architecture", architecture);
         AddU32($"{architecture}.embedding_length", 8);
@@ -800,6 +861,8 @@ public class GgufModelProbeTests
             AddString("tokenizer.ggml.pre", tokenizerPre);
         if (tokenizerTokens is not null)
             AddStringArray("tokenizer.ggml.tokens", tokenizerTokens);
+        if (tokenizerScores is not null)
+            AddFloatArray("tokenizer.ggml.scores", tokenizerScores);
         if (tokenizerMerges is not null)
             AddStringArray("tokenizer.ggml.merges", tokenizerMerges);
         if (tokenizerTokenTypes is not null)

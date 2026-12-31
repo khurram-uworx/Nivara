@@ -6,6 +6,23 @@ internal static class GgufTokenizerBuilder
 
     internal static string SupportedGpt2PreValues => "qwen2, gpt-2, gpt2";
 
+    public static ILocalChatTokenizer BuildEmbeddedTokenizer(Dictionary<string, object?> metadata, string source)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+
+        var capability = GgufModelProbe.DetectEmbeddedTokenizerCapability(metadata, source);
+        if (!capability.IsSupported)
+            throw new NotSupportedException(capability.Reason);
+
+        return capability.Kind switch
+        {
+            GgufEmbeddedTokenizerKind.Gpt2Bpe => BuildGpt2BpeTokenizer(metadata, source),
+            GgufEmbeddedTokenizerKind.LlamaSentencePiece => BuildLlamaSentencePieceTokenizer(metadata, source),
+            _ => throw new NotSupportedException(capability.Reason)
+        };
+    }
+
     public static Gpt2BpeTokenizer BuildGpt2BpeTokenizer(Dictionary<string, object?> metadata, string source)
     {
         ArgumentNullException.ThrowIfNull(metadata);
@@ -14,6 +31,8 @@ internal static class GgufTokenizerBuilder
         var capability = GgufModelProbe.DetectEmbeddedTokenizerCapability(metadata, source);
         if (!capability.IsSupported)
             throw new NotSupportedException(capability.Reason);
+        if (capability.Kind != GgufEmbeddedTokenizerKind.Gpt2Bpe)
+            throw new NotSupportedException($"Embedded GGUF tokenizer in '{source}' is '{capability.Model}' (kind={capability.Kind}), not a supported gpt2 BPE tokenizer.");
 
         var tokens = ReadStringArray(metadata, "tokenizer.ggml.tokens", source);
         var merges = ReadStringArray(metadata, "tokenizer.ggml.merges", source);
@@ -24,6 +43,28 @@ internal static class GgufTokenizerBuilder
         int unkId = ReadTokenId(metadata, "tokenizer.ggml.unknown_token_id", source, defaultValue: 0);
 
         return Gpt2BpeTokenizer.CreateFromGgufGpt2Bpe(tokens, merges, tokenTypes, pre, unkId, source);
+    }
+
+    public static ILocalChatTokenizer BuildLlamaSentencePieceTokenizer(Dictionary<string, object?> metadata, string source)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+
+        var capability = GgufModelProbe.DetectEmbeddedTokenizerCapability(metadata, source);
+        if (!capability.IsSupported)
+            throw new NotSupportedException(capability.Reason);
+        if (capability.Kind != GgufEmbeddedTokenizerKind.LlamaSentencePiece)
+            throw new NotSupportedException($"Embedded GGUF tokenizer in '{source}' is '{capability.Model}' (kind={capability.Kind}), not a supported llama/SentencePiece tokenizer.");
+
+        var tokens = ReadStringArray(metadata, "tokenizer.ggml.tokens", source);
+        var scores = ReadFloatArray(metadata, "tokenizer.ggml.scores", source);
+        var tokenTypes = ReadIntArray(metadata, "tokenizer.ggml.token_type", source);
+        int bosId = ReadTokenId(metadata, "tokenizer.ggml.bos_token_id", source, defaultValue: 1);
+        int eosId = ReadTokenId(metadata, "tokenizer.ggml.eos_token_id", source, defaultValue: 2);
+        int unkId = ReadTokenId(metadata, "tokenizer.ggml.unknown_token_id", source, defaultValue: 0);
+        int padId = ReadTokenId(metadata, "tokenizer.ggml.padding_token_id", source, defaultValue: -1);
+
+        return GgufSentencePieceTokenizer.Create(tokens, scores, tokenTypes, bosId, eosId, unkId, padId, source);
     }
 
     public static string? ReadChatTemplate(Dictionary<string, object?> metadata)
@@ -65,6 +106,25 @@ internal static class GgufTokenizerBuilder
                 byte b => b,
                 sbyte sb => sb,
                 _ => throw new NotSupportedException($"Missing or invalid embedded GGUF tokenizer metadata in '{source}': '{key}[{i}]' must be an integer.")
+            };
+        }
+        return result;
+    }
+
+    static float[] ReadFloatArray(Dictionary<string, object?> metadata, string key, string source)
+    {
+        if (!metadata.TryGetValue(key, out var value) || value is not object?[] arr)
+            throw new NotSupportedException($"Missing or invalid embedded GGUF tokenizer metadata in '{source}': '{key}' must be a numeric array.");
+        var result = new float[arr.Length];
+        for (int i = 0; i < arr.Length; i++)
+        {
+            result[i] = arr[i] switch
+            {
+                float f => f,
+                double d => (float)d,
+                int i32 => i32,
+                long i64 => i64,
+                _ => throw new NotSupportedException($"Missing or invalid embedded GGUF tokenizer metadata in '{source}': '{key}[{i}]' must be numeric.")
             };
         }
         return result;

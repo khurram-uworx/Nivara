@@ -494,18 +494,21 @@ public static class GgufModelProbe
         string model = hasModel ? (modelObj?.ToString() ?? string.Empty) : string.Empty;
         string? pre = metadata.TryGetValue("tokenizer.ggml.pre", out var preObj) ? preObj?.ToString() : null;
 
+        if (string.Equals(model, "llama", StringComparison.Ordinal))
+        {
+            return DetectLlamaEmbeddedTokenizerCapability(metadata, source, model, pre, hasTokens, tokensObj, hasMerges, mergesObj, hasScores);
+        }
+
         if (!string.Equals(model, "gpt2", StringComparison.Ordinal))
         {
-            string kindDesc = string.Equals(model, "llama", StringComparison.Ordinal)
-                ? "SentencePiece/llama-style"
-                : string.IsNullOrEmpty(model) ? "unknown" : model;
+            string kindDesc = string.IsNullOrEmpty(model) ? "unknown" : model;
             string detail = hasScores && !hasMerges
                 ? " (vocab+scores metadata detected; no merges)"
                 : hasMerges ? " (BPE merges present but model kind is not supported)" : string.Empty;
             return new GgufEmbeddedTokenizerCapability(
                 GgufEmbeddedTokenizerKind.None,
                 false,
-                $"unsupported embedded GGUF tokenizer model '{model}' in '{source}': {kindDesc} tokenizer metadata is not supported for Nivara chat{detail}. Supported embedded tokenizer: gpt2 BPE with tokens+merges+token_type and known pretokenizer.",
+                $"unsupported embedded GGUF tokenizer model '{model}' in '{source}': {kindDesc} tokenizer metadata is not supported for Nivara chat{detail}. Supported embedded tokenizers: gpt2 BPE (tokens+merges+token_type+known pre) and llama/SentencePiece (tokens+scores+token_type, no merges).",
                 model,
                 pre);
         }
@@ -600,6 +603,111 @@ public static class GgufModelProbe
     }
 
 
+
+    static GgufEmbeddedTokenizerCapability DetectLlamaEmbeddedTokenizerCapability(
+        Dictionary<string, object?> metadata,
+        string source,
+        string model,
+        string? pre,
+        bool hasTokens,
+        object? tokensObj,
+        bool hasMerges,
+        object? mergesObj,
+        bool hasScores)
+    {
+        // Witness-driven: support llama/SentencePiece metadata shape (tokens+scores+token_type, no merges).
+        // Mistral-7B-Instruct-v0.1 GGUF is the proven witness. Ambiguous cases fail loudly.
+        if (hasMerges && mergesObj is object?[] mergeArray && mergeArray.Length > 0)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.None,
+                false,
+                $"unsupported embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.model='llama' with merges is ambiguous (BPE-vs-SentencePiece semantics cannot be proven from metadata alone). Provide --tokenizer <hf-dir> with a matching tokenizer.",
+                model,
+                pre);
+        }
+
+        if (!hasTokens)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.tokens is required for llama/SentencePiece tokenizer.",
+                model,
+                pre);
+        }
+        if (tokensObj is not object?[] tokenArray || tokenArray.Length == 0)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"unsupported embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.tokens must be a non-empty string array.",
+                model,
+                pre);
+        }
+        if (!hasScores)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.scores is required for llama/SentencePiece tokenizer (cannot distinguish semantics without scores).",
+                model,
+                pre);
+        }
+        if (!metadata.TryGetValue("tokenizer.ggml.scores", out var scoresObj) || scoresObj is not object?[] scoreArray)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"unsupported embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.scores must be a numeric array.",
+                model,
+                pre);
+        }
+        if (scoreArray.Length != tokenArray.Length)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"invalid embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.scores length ({scoreArray.Length}) does not match tokenizer.ggml.tokens length ({tokenArray.Length}).",
+                model,
+                pre);
+        }
+        if (!metadata.TryGetValue("tokenizer.ggml.token_type", out var tokenTypeObj) || tokenTypeObj is not object?[] tokenTypeArray)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.token_type is required for llama/SentencePiece tokenizer.",
+                model,
+                pre);
+        }
+        if (tokenTypeArray.Length != tokenArray.Length)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+                false,
+                $"invalid embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.token_type length ({tokenTypeArray.Length}) does not match tokenizer.ggml.tokens length ({tokenArray.Length}).",
+                model,
+                pre);
+        }
+
+        string? idIssue = ValidateTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.bos_token_id", source);
+        idIssue ??= ValidateTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.eos_token_id", source);
+        idIssue ??= ValidateOptionalTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.unknown_token_id", source);
+        idIssue ??= ValidateOptionalTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.padding_token_id", source);
+        if (idIssue is not null)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.LlamaSentencePiece, false, idIssue, model, pre);
+        }
+
+        return new GgufEmbeddedTokenizerCapability(
+            GgufEmbeddedTokenizerKind.LlamaSentencePiece,
+            true,
+            $"supported embedded llama/SentencePiece tokenizer metadata (tokens={tokenArray.Length}, scores={scoreArray.Length}, no merges)",
+            model,
+            pre);
+    }
 
     static bool IsValidMergeEntry(string merge)
     {

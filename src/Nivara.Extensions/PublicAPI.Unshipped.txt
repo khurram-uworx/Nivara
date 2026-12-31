@@ -27,6 +27,7 @@ Nivara.AI.GgufEmbeddedTokenizerCapability.Reason.get -> string!
 Nivara.AI.GgufEmbeddedTokenizerCapability.Reason.init -> void
 Nivara.AI.GgufEmbeddedTokenizerKind
 Nivara.AI.GgufEmbeddedTokenizerKind.Gpt2Bpe = 1 -> Nivara.AI.GgufEmbeddedTokenizerKind
+Nivara.AI.GgufEmbeddedTokenizerKind.LlamaSentencePiece = 2 -> Nivara.AI.GgufEmbeddedTokenizerKind
 Nivara.AI.GgufEmbeddedTokenizerKind.None = 0 -> Nivara.AI.GgufEmbeddedTokenizerKind
 Nivara.AI.IEmbeddingCacheStore
 Nivara.AI.IEmbeddingCacheStore.Set(object! key, System.ReadOnlyMemory<float> value) -> void

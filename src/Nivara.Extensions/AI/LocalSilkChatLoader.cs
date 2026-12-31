@@ -96,7 +96,7 @@ public static class LocalSilkChatLoader
                 "Provide --tokenizer <hf-dir> with a matching HF tokenizer directory (vocab.json + merges.txt, and tokenizer.json/tokenizer_config.json when available) as an explicit override.");
         }
 
-        var embeddedTokenizer = GgufTokenizerBuilder.BuildGpt2BpeTokenizer(container.Metadata, ggufPath);
+        var embeddedTokenizer = GgufTokenizerBuilder.BuildEmbeddedTokenizer(container.Metadata, ggufPath);
         var chatTemplate = GgufTokenizerBuilder.ReadChatTemplate(container.Metadata);
         return (spec, embeddedTokenizer, chatTemplate);
     }
