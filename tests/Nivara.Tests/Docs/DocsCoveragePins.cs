@@ -29,8 +29,9 @@ internal static class DocsCoveragePins
     /// 62 - 1 (docs/research/TENSORS.md retired; standing rules moved to .agents/skills/tensor-primitives-review).
     /// 61 - 1 (docs/research/CLBLAST.md retired; the probe record moved to tests/Nivara.GpuProbe/CLBLAST.md, which is outside this scan).
     /// 60 + 1 (docs/research/CACHING.md: Microsoft.Extensions.Caching research note for a request-scoped embedding memo).
+    /// 61 + 1 (docs/adr/014-silk-attention-headdim-cap-and-fused-ctx-budget.md, #2143).
     /// </summary>
-    internal const int ExpectedDocumentCount = 61;
+    internal const int ExpectedDocumentCount = 62;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -55,7 +56,8 @@ internal static class DocsCoveragePins
     /// 836 + 164 (tests/, samples/, and src/ markdown paths are references, including those written behind ../. Extractor count, not an estimate).
     /// 1000 + 88 (adr/, plan/, and release/ markdown paths used as a link or backtick. vX.Y.Z is not a reference. Extractor count).
     /// 1088 + 8 (VDM head rows, #1913: SILK-PARITY-EVIDENCE inference row backticks SILK-PARITY.md, SILK.md, DECISION-MODELS.md, and samples/NivaraVdm/README.md; SILK-PARITY inference row backticks SILK.md, DECISION-MODELS.md, and that README; the sample inventory row backticks the README once more).
+    /// 1096 + 1 (AGENTS.md ADR-014 index backticks docs/adr/014-silk-attention-headdim-cap-and-fused-ctx-budget.md, #2143).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 1096;
+    internal const int ExpectedDocumentReferenceCount = 1097;
 }
 
