@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Nivara.Silk;
 
 namespace Nivara.AI;
 

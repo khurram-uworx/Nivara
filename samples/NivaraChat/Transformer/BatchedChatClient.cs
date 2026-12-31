@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
-using Nivara.AI;
 using Nivara;
+using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.Samples.Chat.Shared;

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using System.Buffers;
 using System.Runtime.CompilerServices;
 
 namespace Nivara.AI;

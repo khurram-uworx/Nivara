@@ -1,7 +1,7 @@
 using Microsoft.Extensions.AI;
-using Nivara.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Nivara;
+using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
@@ -10,7 +10,6 @@ using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Helpers;
-using Nivara.Samples.Chat.Shared;
 using Nivara.Samples.Chat.Transformer;
 using Nivara.Silk;
 using System.Diagnostics;

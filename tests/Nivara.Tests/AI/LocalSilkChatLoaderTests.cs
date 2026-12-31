@@ -1,4 +1,3 @@
-using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
