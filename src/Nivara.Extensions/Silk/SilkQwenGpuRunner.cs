@@ -2111,7 +2111,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (disposed) return;
         disposed = true;
 
-        foreach (var l in layers ?? Array.Empty<LayerWeights>()) l.Dispose(runtime);
+        if (layers != null)
+        {
+            foreach (var l in layers)
+                l?.Dispose(runtime);
+        }
         if (kCache != null) foreach (var b in kCache) if (b != 0) runtime.Release(b);
         if (vCache != null) foreach (var b in vCache) if (b != 0) runtime.Release(b);
         if (tokEmb != 0) runtime.Release(tokEmb);
@@ -2700,9 +2704,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             (Wv, WvType, WvF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.v_proj.weight", sourcePath);
             (Wo, WoType, WoF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.o_proj.weight", sourcePath);
 
-            QBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.q_proj.bias", sourcePath);
-            KBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.k_proj.bias", sourcePath);
-            VBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.v_proj.bias", sourcePath);
+            QBias = UploadOptionalF32Tensor(owner, tensors, $"{pfx}.self_attn.q_proj.bias", owner.qDim, sourcePath);
+            KBias = UploadOptionalF32Tensor(owner, tensors, $"{pfx}.self_attn.k_proj.bias", owner.kvDim, sourcePath);
+            VBias = UploadOptionalF32Tensor(owner, tensors, $"{pfx}.self_attn.v_proj.bias", owner.kvDim, sourcePath);
 
             (Wgate, WgateType, WgateF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.mlp.gate_proj.weight", sourcePath);
             (Wup, WupType, WupF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.mlp.up_proj.weight", sourcePath);
@@ -2719,6 +2723,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             nint buf = owner.runtime.Allocate(data.Length);
             owner.runtime.Upload(buf, data);
             return buf;
+        }
+
+        static nint UploadOptionalF32Tensor(SilkQwenGpuRunner owner, Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors, string key, int length, string sourcePath)
+        {
+            if (!tensors.TryGetValue(key, out _))
+            {
+                nint buf = owner.runtime.Allocate(length);
+                owner.runtime.Upload(buf, new float[length]);
+                return buf;
+            }
+            return UploadF32Tensor(owner, tensors, key, sourcePath);
         }
 
         static float[] BytesToF32(byte[] bytes)
