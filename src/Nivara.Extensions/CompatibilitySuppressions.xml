@@ -8,4 +8,11 @@
     <Right>lib/net11.0/Nivara.Extensions.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.AI.LayaPromptBuilder.BuildSequence(Nivara.AI.Gpt2BpeTokenizer,System.String,Nivara.AI.LayaQuestion,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{System.Int32},System.Boolean,System.Collections.Generic.IReadOnlyList{System.Int32})</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>
