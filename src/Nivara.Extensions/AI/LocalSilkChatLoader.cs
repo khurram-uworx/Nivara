@@ -105,13 +105,14 @@ public static class LocalSilkChatLoader
     {
         string vocab = Path.Combine(tokenizerDir, "vocab.json");
         string merges = Path.Combine(tokenizerDir, "merges.txt");
-        if (!File.Exists(vocab) || !File.Exists(merges))
-        {
-            throw new FileNotFoundException(
-                $"Tokenizer directory '{tokenizerDir}' is missing required tokenizer files for model '{modelSource}'. " +
-                "Expected 'vocab.json' and 'merges.txt' (and tokenizer.json/tokenizer_config.json when available). " +
-                "Provide --tokenizer <hf-dir> with matching HF BPE tokenizer files.");
-        }
+        string tokenizerJson = Path.Combine(tokenizerDir, "tokenizer.json");
+        if ((File.Exists(vocab) && File.Exists(merges)) || File.Exists(tokenizerJson))
+            return;
+
+        throw new FileNotFoundException(
+            $"Tokenizer directory '{tokenizerDir}' is missing required tokenizer files for model '{modelSource}'. " +
+            "Expected 'vocab.json'+'merges.txt' or 'tokenizer.json' (BPE). " +
+            "Provide --tokenizer <hf-dir> with matching tokenizer files.");
     }
 
     static Gpt2BpeTokenizer LoadTokenizer(string tokenizerDir)
@@ -121,15 +122,21 @@ public static class LocalSilkChatLoader
         string mergesPath = Path.Combine(tokenizerDir, "merges.txt");
         string tokenizerJsonPath = Path.Combine(tokenizerDir, "tokenizer.json");
 
-        if (File.Exists(tokenizerJsonPath))
+        if (File.Exists(vocabPath) && File.Exists(mergesPath))
         {
-            return new Gpt2BpeTokenizer(
-                vocabPath,
-                mergesPath,
-                tokenizerJsonPath: tokenizerJsonPath);
+            if (File.Exists(tokenizerJsonPath))
+            {
+                return new Gpt2BpeTokenizer(
+                    vocabPath,
+                    mergesPath,
+                    tokenizerJsonPath: tokenizerJsonPath);
+            }
+
+            return new Gpt2BpeTokenizer(vocabPath, mergesPath);
         }
 
-        return new Gpt2BpeTokenizer(vocabPath, mergesPath);
+        string unkToken = ReadTokenizerConfigString(tokenizerDir, "unk_token") ?? "<|endoftext|>";
+        return Gpt2BpeTokenizer.LoadFromTokenizerJson(tokenizerJsonPath, unkToken: unkToken);
     }
 
     static string? ReadChatTemplateText(string tokenizerDir)
@@ -142,6 +149,23 @@ public static class LocalSilkChatLoader
 
         string tokenizerJson = Path.Combine(tokenizerDir, "tokenizer.json");
         return ReadChatTemplateFromJsonFile(tokenizerJson);
+    }
+
+    static string? ReadTokenizerConfigString(string tokenizerDir, string propertyName)
+    {
+        string configPath = Path.Combine(tokenizerDir, "tokenizer_config.json");
+        if (!File.Exists(configPath))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(configPath));
+            if (doc.RootElement.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString();
+        }
+        catch (JsonException)
+        {
+        }
+        return null;
     }
 
     static string? ReadChatTemplateFromJsonFile(string path)

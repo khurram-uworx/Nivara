@@ -37,6 +37,7 @@ Nivara.AI.IVdmIdentifiedChoiceHead
 Nivara.AI.IVdmIdentifiedChoiceHead.HeadId.get -> string!
 Nivara.AI.LocalChatTemplateKind
 Nivara.AI.LocalChatTemplateKind.Llama = 1 -> Nivara.AI.LocalChatTemplateKind
+Nivara.AI.LocalChatTemplateKind.Mistral = 2 -> Nivara.AI.LocalChatTemplateKind
 Nivara.AI.LocalChatTemplateKind.Qwen = 0 -> Nivara.AI.LocalChatTemplateKind
 Nivara.AI.LocalChatTemplateResolver
 Nivara.AI.LocalLlamaModelSpec
