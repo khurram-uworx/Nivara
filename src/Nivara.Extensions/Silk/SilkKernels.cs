@@ -3043,7 +3043,8 @@ internal static class SilkKernels
             const uint numHeads,
             const uint numKvHeads,
             const uint headDim,
-            const float scale)
+            const float scale,
+            const uint slidingWindow)
         {
             uint idx = get_global_id(0);
             uint total = seqLen * numHeads;
@@ -3068,7 +3069,10 @@ internal static class SilkKernels
 
             float mx = -INFINITY;
             float sum = 0.0f;
-            for (uint j = 0; j <= qPos; ++j)
+            uint jStart = 0;
+            if (slidingWindow > 0 && qPos + 1 > slidingWindow)
+                jStart = qPos + 1 - slidingWindow;
+            for (uint j = jStart; j <= qPos; ++j)
             {
                 float acc = 0.0f;
                 uint kBase = j * Dkv + kBaseHead;
@@ -5276,7 +5280,8 @@ internal static class SilkKernels
             const uint numHeads,
             const uint numKvHeads,
             const uint headDim,
-            const float scale)
+            const float scale,
+            const uint kvStart)
         {
             uint h = get_group_id(0);
             if (h >= numHeads) return;
@@ -5303,7 +5308,7 @@ internal static class SilkKernels
             for (uint d = 0; d < headDim; ++d)
                 accv[d] = 0.0f;
 
-            for (uint j = lid; j < kvLen; j += gsize)
+            for (uint j = kvStart + lid; j < kvLen; j += gsize)
             {
                 float acc = 0.0f;
                 uint kBase = j * Dkv + kBaseHead;
@@ -5397,7 +5402,8 @@ internal static class SilkKernels
             const uint headDim,
             const float scale,
             const uint kvChunkSize,
-            const uint numChunks)
+            const uint numChunks,
+            const uint kvStart)
         {
             uint gid = get_group_id(0);
             uint h = gid / numChunks;
@@ -5428,7 +5434,8 @@ internal static class SilkKernels
                 accv[d] = 0.0f;
 
             uint chunkStart = cIdx * kvChunkSize;
-            uint chunkEnd = chunkStart + kvChunkSize;
+            if (chunkStart < kvStart) chunkStart = kvStart;
+            uint chunkEnd = cIdx * kvChunkSize + kvChunkSize;
             if (chunkEnd > kvLen) chunkEnd = kvLen;
 
             for (uint j = chunkStart + lid; j < chunkEnd; j += gsize)

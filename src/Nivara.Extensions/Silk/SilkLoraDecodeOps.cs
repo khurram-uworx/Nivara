@@ -170,6 +170,7 @@ internal static class SilkLoraDecodeOps
         int loraRank,
         float loraScale,
         nint loraTmpBuf,
+        int kvStart = 0,
         SilkDecodePhaseTimer? phaseTimer = null)
     {
         if ((int8Weights || int4Weights) && loraA == 0)
@@ -177,13 +178,13 @@ internal static class SilkLoraDecodeOps
             if (flashDecodeMode == SilkFlashDecodeMode.On)
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                    kvLen, numHeads, numKvHeads, headDim, scale,
+                    kvLen, kvStart, numHeads, numKvHeads, headDim, scale,
                     flashDecodeMode, flashDecodeKvChunkSize,
                     flashPartialMx, flashPartialSum, flashPartialAccv);
             }
             else
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
             }
             phaseTimer?.MarkAttention();
 
@@ -200,7 +201,7 @@ internal static class SilkLoraDecodeOps
             if (flashDecodeMode == SilkFlashDecodeMode.On)
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                    kvLen, numHeads, numKvHeads, headDim, scale,
+                    kvLen, kvStart, numHeads, numKvHeads, headDim, scale,
                     flashDecodeMode, flashDecodeKvChunkSize,
                     flashPartialMx, flashPartialSum, flashPartialAccv);
                 phaseTimer?.MarkAttention();
@@ -215,16 +216,25 @@ internal static class SilkLoraDecodeOps
 
             if (bf16Weights)
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
                 phaseTimer?.MarkAttention();
                 SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
                 phaseTimer?.MarkOProj();
                 return;
             }
 
-            SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
-                kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
-            phaseTimer?.MarkUnsplit();
+            if (kvStart == 0)
+            {
+                SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
+                    kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+                phaseTimer?.MarkUnsplit();
+                return;
+            }
+
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
+            phaseTimer?.MarkAttention();
+            SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -234,13 +244,13 @@ internal static class SilkLoraDecodeOps
         if (flashDecodeMode == SilkFlashDecodeMode.On)
         {
             SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                kvLen, numHeads, numKvHeads, headDim, scale,
+                kvLen, kvStart, numHeads, numKvHeads, headDim, scale,
                 flashDecodeMode, flashDecodeKvChunkSize,
                 flashPartialMx, flashPartialSum, flashPartialAccv);
         }
         else
         {
-            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
         }
         phaseTimer?.MarkAttention();
 

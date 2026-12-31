@@ -24,6 +24,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     readonly float scale;
     readonly int maxPos;
     readonly float ropeTheta;
+    readonly int slidingWindow;
     readonly int seqCap;
     readonly int vocabSize;
 
@@ -236,6 +237,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         scale = 1f / MathF.Sqrt(headDim);
         maxPos = config.MaxPositionEmbeddings;
         ropeTheta = config.RopeTheta;
+        slidingWindow = config.SlidingWindow;
         seqCap = maxPos;
         vocabSize = config.VocabSize;
         runtime.EnsureAttentionLocalMemory(headDim);
@@ -449,6 +451,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         scale = 1f / MathF.Sqrt(headDim);
         maxPos = config.MaxPositionEmbeddings;
         ropeTheta = config.RopeTheta;
+        slidingWindow = config.SlidingWindow;
         seqCap = maxPos;
         vocabSize = config.VocabSize;
         runtime.EnsureAttentionLocalMemory(headDim);
@@ -614,7 +617,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             }
 
             // causal GQA attention -> context
-            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
+            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale, slidingWindow);
 
             if (ggufRawWeights)
             {
@@ -726,7 +729,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             ProjectQkvPrefill(normed.Handle, w, seqLen);
 
-            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
+            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale, slidingWindow);
 
             PrefillGemm(context.Handle, w.WoPrefill, w.WoMatmulPrefill, w.WoScale, QuantNumBlocks(qDim), w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
             SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
@@ -814,7 +817,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             runtime.CopyBuffer(k.Handle, kCache[li], 0, 0, seqLen * kvDim);
             runtime.CopyBuffer(v.Handle, vCache[li], 0, 0, seqLen * kvDim);
 
-            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
+            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale, slidingWindow);
 
             if (ggufRawWeights)
             {
@@ -1284,7 +1287,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             runtime.CopyBuffer(k.Handle, kCache[li], 0, 0, seqLen * kvDim);
             runtime.CopyBuffer(v.Handle, vCache[li], 0, 0, seqLen * kvDim);
 
-            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
+            SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale, slidingWindow);
 
             if (ggufRawWeights)
             {
@@ -1929,6 +1932,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (flashDecodeMode == SilkFlashDecodeMode.On)
             EnsureFlashDecodePartials(numHeads2, kvLen);
 
+        int kvStart = slidingWindow > 0 ? Math.Max(0, kvLen - slidingWindow) : 0;
         int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
         int woNumBlocks = (qDim2 + blockSize - 1) / blockSize;
 
@@ -1949,13 +1953,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             if (flashDecodeMode == SilkFlashDecodeMode.On)
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                    kvLen, numHeads2, numKvHeads2, headDim2, scale2,
+                    kvLen, kvStart, numHeads2, numKvHeads2, headDim2, scale2,
                     flashDecodeMode, flashDecodeKvChunkSize,
                     flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
             }
             else
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads2, numKvHeads2, headDim2, scale2);
             }
             phaseTimer?.MarkAttention();
             SilkLauncher.GemmGemvAddSubgroupInt4(runtime, contextScratch, wo, woScale, outBuf, residual, qDim2, hiddenDim2, woNumBlocks);
@@ -1969,6 +1973,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             bf16Weights, int8Weights, int4Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
             loraRank, loraScale, loraTmpBuf,
+            kvStart,
             phaseTimer);
     }
 
@@ -1977,8 +1982,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (flashDecodeMode == SilkFlashDecodeMode.On)
             EnsureFlashDecodePartials(numHeads2, kvLen);
 
+        int kvStart = slidingWindow > 0 ? Math.Max(0, kvLen - slidingWindow) : 0;
         SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-            kvLen, numHeads2, numKvHeads2, headDim2, scale2,
+            kvLen, kvStart, numHeads2, numKvHeads2, headDim2, scale2,
             flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
     }
@@ -2738,4 +2744,6 @@ public sealed record QwenSilkConfig
     public float RmsNormEps { get; init; } = 1e-6f;
     /// <summary>Gets or sets rope theta.</summary>
     public float RopeTheta { get; init; } = 1000000f;
+    /// <summary>Gets or sets the uniform sliding-window size; 0 means full-context attention.</summary>
+    public int SlidingWindow { get; init; }
 }

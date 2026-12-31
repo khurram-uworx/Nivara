@@ -329,7 +329,8 @@ public static class LocalSilkChatLoader
         VocabSize = spec.VocabSize,
         MaxPositionEmbeddings = spec.MaxPositionEmbeddings,
         RmsNormEps = spec.RmsNormEps,
-        RopeTheta = spec.RopeTheta
+        RopeTheta = spec.RopeTheta,
+        SlidingWindow = spec.SlidingWindow
     };
 
     static SmolLMConfig ToSmolLMConfig(LocalLlamaModelSpec spec) => new()
