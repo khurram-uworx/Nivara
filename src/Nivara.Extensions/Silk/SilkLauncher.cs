@@ -863,10 +863,17 @@ internal static class SilkLauncher
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
         nint Wo, nint residual, nint outBuf, int kvLen, int numHeads, int numKvHeads,
         int headDim, int qDim, int hiddenDim, float scale)
+        => DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
+            kvLen, 0, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+
+    /// <summary>Combined cached-decode attention + O-projection with a sliding-window start bound.</summary>
+    public static void DecodeGqaAttentionOproj(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
+        nint Wo, nint residual, nint outBuf, int kvLen, int kvStart, int numHeads, int numKvHeads,
+        int headDim, int qDim, int hiddenDim, float scale)
     {
-        // #1496: prefer split by default. CanFuseDecodeOproj is a capability check (kept for
-        // the fused kernel / benchmarks), not a perf-win signal on current measured targets.
-        DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+        // #1496: prefer split by default. Fused kernel does not support sliding-window kvStart.
+        DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, kvStart, numHeads, numKvHeads, headDim, scale);
         GemmGemvAdd(runtime, contextScratch, Wo, outBuf, residual, qDim, hiddenDim);
     }
 
@@ -883,11 +890,24 @@ internal static class SilkLauncher
         int headDim, int qDim, int hiddenDim, float scale,
         SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
         nint partialMx, nint partialSum, nint partialAccv)
+        => DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
+            kvLen, 0, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale,
+            flashDecodeMode, flashDecodeKvChunkSize, partialMx, partialSum, partialAccv);
+
+    /// <summary>
+    /// Combined cached-decode attention + O-projection with optional flash-decoding and a sliding-window start bound.
+    /// </summary>
+    public static void DecodeGqaAttentionOproj(
+        SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
+        nint Wo, nint residual, nint outBuf, int kvLen, int kvStart, int numHeads, int numKvHeads,
+        int headDim, int qDim, int hiddenDim, float scale,
+        SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize,
+        nint partialMx, nint partialSum, nint partialAccv)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.Off)
         {
             DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, Wo, residual, outBuf,
-                kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+                kvLen, kvStart, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
             return;
         }
 
@@ -895,7 +915,7 @@ internal static class SilkLauncher
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
 
         DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-            kvLen, numHeads, numKvHeads, headDim, scale,
+            kvLen, kvStart, numHeads, numKvHeads, headDim, scale,
             flashDecodeMode, flashDecodeKvChunkSize, partialMx, partialSum, partialAccv);
         GemmGemvAdd(runtime, contextScratch, Wo, outBuf, residual, qDim, hiddenDim);
     }
