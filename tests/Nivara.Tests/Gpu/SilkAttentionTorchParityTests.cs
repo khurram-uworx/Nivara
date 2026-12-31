@@ -154,7 +154,29 @@ public sealed class SilkAttentionTorchParityTests
     }
 
     [Test]
-    public void BatchedAttention_HeadDim128_GlobalAndSliding_RunsFinite()
+    public void CpuBatchedAttentionReference_MatchesTorchFixtures()
+    {
+        var q = TestHelpers.LoadBin("attn_band_padding_q.bin");
+        var k = TestHelpers.LoadBin("attn_band_padding_k.bin");
+        var v = TestHelpers.LoadBin("attn_band_padding_v.bin");
+        var expected = TestHelpers.LoadBin("attn_band_padding_output.bin");
+        var mask = new float[8];
+        for (int j = 0; j < 6; j++) mask[j] = 1f;
+        var actual = CpuBatchedAttention(q, k, v, mask, 1, 8, 4, 4, 1, 0.5f);
+        TestHelpers.AssertTensorEqual(expected, actual, label: "CPU ref banded bidirectional + padding");
+
+        var q2 = TestHelpers.LoadBin("attn_self_q.bin");
+        var k2 = TestHelpers.LoadBin("attn_self_k.bin");
+        var v2 = TestHelpers.LoadBin("attn_self_v.bin");
+        var expected2 = TestHelpers.LoadBin("attn_self_output.bin");
+        var mask2 = new float[4];
+        for (int j = 0; j < 4; j++) mask2[j] = 1f;
+        var actual2 = CpuBatchedAttention(q2, k2, v2, mask2, 1, 4, 4, 4, SilkKernels.GlobalAttentionBand, 0.5f);
+        TestHelpers.AssertTensorEqual(expected2, actual2, label: "CPU ref global band (attn_self)");
+    }
+
+    [Test]
+    public void BatchedAttention_HeadDim128_GlobalAndSliding_MatchesCpuReference()
     {
         const int batch = 1;
         const int seqLen = 8;
@@ -173,22 +195,84 @@ public sealed class SilkAttentionTorchParityTests
         mask[seqLen - 1] = 0f;
         mask[seqLen - 2] = 0f;
 
-        foreach (int band in new[] { -1, 2 })
+        foreach (int band in new[] { SilkKernels.GlobalAttentionBand, 2 })
         {
+            var expected = CpuBatchedAttention(q, k, v, mask, batch, seqLen, numHeads, headDim, band, scale);
             using var silk = Device();
             nint sq = Upload(silk, q);
             nint sk = Upload(silk, k);
             nint sv = Upload(silk, v);
             nint sm = Upload(silk, mask);
-            nint so = silk.Allocate(q.Length);
+            nint so = silk.Allocate(expected.Length);
             SilkLauncher.Attention(silk, sq, sk, sv, sm, so, batch, seqLen, numHeads, headDim, band, scale);
             silk.Finish();
-            var actual = silk.Download(so, q.Length);
+            var actual = silk.Download(so, expected.Length);
             ReleaseAll(silk, sq, sk, sv, sm, so);
 
-            Assert.That(actual.Any(float.IsNaN), Is.False, $"band={band}: NaN in output");
-            Assert.That(actual.Any(float.IsInfinity), Is.False, $"band={band}: Inf in output");
-            Assert.That(actual.Any(x => x != 0f), Is.True, $"band={band}: output unexpectedly all zeros");
+            float maxAbs = 0f;
+            float maxRef = 0f;
+            for (int i = 0; i < expected.Length; i++)
+            {
+                float abs = MathF.Abs(actual[i] - expected[i]);
+                if (abs > maxAbs) maxAbs = abs;
+                float ar = MathF.Abs(expected[i]);
+                if (ar > maxRef) maxRef = ar;
+            }
+            Assert.That(maxAbs, Is.LessThanOrEqualTo(1e-3f * (1f + maxRef)), $"band={band}: maxAbs={maxAbs}, scale={1f + maxRef}");
         }
+    }
+
+    static float[] CpuBatchedAttention(float[] q, float[] k, float[] v, float[] mask, int batch, int seqLen, int numHeads, int headDim, int band, float scale)
+    {
+        int dModel = numHeads * headDim;
+        var output = new float[batch * seqLen * dModel];
+        for (int b = 0; b < batch; b++)
+            for (int h = 0; h < numHeads; h++)
+            {
+                int dOffset = h * headDim;
+                for (int qp = 0; qp < seqLen; qp++)
+                {
+                    int qRow = b * seqLen + qp;
+                    int jFirst = band < 0 ? 0 : Math.Max(0, qp - band);
+                    int jLast = band < 0 ? seqLen - 1 : Math.Min(seqLen - 1, qp + band);
+                    float mx = float.NegativeInfinity;
+                    var scores = new float[jLast - jFirst + 1];
+                    for (int j = jFirst; j <= jLast; j++)
+                    {
+                        bool keep = mask[b * seqLen + j] >= 0.5f && (band < 0 || Math.Abs(qp - j) <= band);
+                        float s = float.NegativeInfinity;
+                        if (keep)
+                        {
+                            float dot = 0f;
+                            int qBase = qRow * dModel + dOffset;
+                            int kBase = (b * seqLen + j) * dModel + dOffset;
+                            for (int d = 0; d < headDim; d++) dot += q[qBase + d] * k[kBase + d];
+                            s = dot * scale;
+                        }
+                        scores[j - jFirst] = s;
+                        if (s > mx) mx = s;
+                    }
+                    int outBase = qRow * dModel + dOffset;
+                    if (float.IsNegativeInfinity(mx))
+                    {
+                        for (int d = 0; d < headDim; d++) output[outBase + d] = 0f;
+                        continue;
+                    }
+                    float sum = 0f;
+                    for (int i = 0; i < scores.Length; i++) sum += MathF.Exp(scores[i] - mx);
+                    for (int d = 0; d < headDim; d++)
+                    {
+                        float acc = 0f;
+                        for (int j = jFirst; j <= jLast; j++)
+                        {
+                            float p = MathF.Exp(scores[j - jFirst] - mx) / sum;
+                            int vBase = (b * seqLen + j) * dModel + dOffset;
+                            acc += p * v[vBase + d];
+                        }
+                        output[outBase + d] = acc;
+                    }
+                }
+            }
+        return output;
     }
 }

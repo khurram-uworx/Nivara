@@ -2653,7 +2653,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2664,7 +2664,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
             else
@@ -2676,12 +2676,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = acc[d * MAXHEADDIM + lane];
+                attnOut[outBase + dOffset + d] = acc[lane * MAXHEADDIM + d];
         }
 
 
@@ -2789,7 +2789,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2800,7 +2800,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * BF16_TO_F32(v[vBase + d]);
+                        acc[lane * MAXHEADDIM + d] += p * BF16_TO_F32(v[vBase + d]);
                 }
             }
             else
@@ -2812,12 +2812,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * BF16_TO_F32(v[vBase + d]);
+                        acc[lane * MAXHEADDIM + d] += p * BF16_TO_F32(v[vBase + d]);
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = (ushort)(as_uint(acc[d * MAXHEADDIM + lane]) >> 16);
+                attnOut[outBase + dOffset + d] = (ushort)(as_uint(acc[lane * MAXHEADDIM + d]) >> 16);
         }
 
 
@@ -2907,7 +2907,7 @@ internal static class SilkKernels
 
             uint lane = get_local_id(0);
             for (uint d = 0; d < headDim; ++d)
-                acc[d * MAXHEADDIM + lane] = 0.0f;
+                acc[lane * MAXHEADDIM + d] = 0.0f;
 
             if (cacheReady)
             {
@@ -2918,7 +2918,7 @@ internal static class SilkKernels
                     int jGlobal = jFirst + j;
                     uint vBase = (b * seqLen + (uint)jGlobal) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
             else
@@ -2930,12 +2930,12 @@ internal static class SilkKernels
                     float p = exp(s - mx) / sum;
                     uint vBase = (b * seqLen + (uint)j) * D + dOffset;
                     for (uint d = 0; d < headDim; ++d)
-                        acc[d * MAXHEADDIM + lane] += p * v[vBase + d];
+                        acc[lane * MAXHEADDIM + d] += p * v[vBase + d];
                 }
             }
 
             for (uint d = 0; d < headDim; ++d)
-                attnOut[outBase + dOffset + d] = acc[d * MAXHEADDIM + lane];
+                attnOut[outBase + dOffset + d] = acc[lane * MAXHEADDIM + d];
         }
 
 
