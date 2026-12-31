@@ -21,7 +21,7 @@ public sealed class LocalSilkChatBundle : IDisposable
     internal LocalSilkChatBundle(
         LocalLlamaModelSpec spec,
         LocalChatTemplateKind templateKind,
-        Gpt2BpeTokenizer tokenizer,
+        ILocalChatTokenizer tokenizer,
         IReadOnlyList<int> stopTokenIds,
         int maxPositionEmbeddings,
         int vocabSize,
@@ -61,7 +61,7 @@ public sealed class LocalSilkChatBundle : IDisposable
     public LocalChatTemplateKind TemplateKind { get; }
 
     /// <summary>Gets the tokenizer.</summary>
-    public Gpt2BpeTokenizer Tokenizer { get; }
+    public ILocalChatTokenizer Tokenizer { get; }
 
     /// <summary>Gets generation stop token ids.</summary>
     public IReadOnlyList<int> StopTokenIds { get; }

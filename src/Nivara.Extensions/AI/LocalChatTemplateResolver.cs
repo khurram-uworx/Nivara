@@ -21,7 +21,7 @@ public static class LocalChatTemplateResolver
         LocalLlamaModelSpec spec,
         string? templateOverride,
         string? chatTemplateText,
-        Gpt2BpeTokenizer tokenizer)
+        ILocalChatTokenizer tokenizer)
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(tokenizer);
@@ -42,7 +42,7 @@ public static class LocalChatTemplateResolver
         return kind;
     }
 
-    static LocalChatTemplateKind ResolveAuto(LocalLlamaModelSpec spec, Gpt2BpeTokenizer tokenizer, string? chatTemplateText)
+    static LocalChatTemplateKind ResolveAuto(LocalLlamaModelSpec spec, ILocalChatTokenizer tokenizer, string? chatTemplateText)
     {
         if (spec.Architecture == "qwen2")
             return LocalChatTemplateKind.Qwen;
@@ -68,7 +68,7 @@ public static class LocalChatTemplateResolver
             $"Cannot auto-detect chat template for architecture '{spec.Architecture}' in '{spec.SourcePath}'. Provide an explicit template override (qwen|llama|mistral) only when the model is known compatible.");
     }
 
-    static void ValidateTokenizerTokens(LocalLlamaModelSpec spec, LocalChatTemplateKind kind, Gpt2BpeTokenizer tokenizer)
+    static void ValidateTokenizerTokens(LocalLlamaModelSpec spec, LocalChatTemplateKind kind, ILocalChatTokenizer tokenizer)
     {
         if (kind == LocalChatTemplateKind.Mistral)
         {
@@ -90,7 +90,7 @@ public static class LocalChatTemplateResolver
         }
     }
 
-    static void RequireToken(LocalLlamaModelSpec spec, Gpt2BpeTokenizer tokenizer, string token)
+    static void RequireToken(LocalLlamaModelSpec spec, ILocalChatTokenizer tokenizer, string token)
     {
         if (tokenizer.TokenId(token) < 0)
         {

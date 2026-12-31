@@ -10,6 +10,9 @@ public enum GgufEmbeddedTokenizerKind
 
     /// <summary>GPT-2 style byte-level BPE tokenizer metadata (<c>tokenizer.ggml.model=gpt2</c>).</summary>
     Gpt2Bpe = 1,
+
+    /// <summary>Llama/SentencePiece tokenizer metadata (<c>tokenizer.ggml.model=llama</c>, tokens+scores+token_type).</summary>
+    LlamaSentencePiece = 2,
 }
 
 /// <summary>
