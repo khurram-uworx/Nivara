@@ -276,7 +276,12 @@ public sealed unsafe class SilkRuntime : IDisposable
             throw new InvalidOperationException(
                 $"Silk fused O-proj supports up to 64 heads; got {numHeads}.");
 
-        ulong needed = ((ulong)numHeads * (ulong)headDim
+        int ctxElements = checked(numHeads * headDim);
+        if (ctxElements > SilkKernels.MaxFusedCtxElements)
+            throw new InvalidOperationException(
+                $"Silk fused O-proj supports up to {SilkKernels.MaxFusedCtxElements} context elements (numHeads*headDim); got {ctxElements} ({numHeads}*{headDim}).");
+
+        ulong needed = ((ulong)SilkKernels.MaxFusedCtxElements
                       + (ulong)SilkKernels.AttentionGroupSize
                       + (ulong)SilkKernels.AttentionGroupSize
                       + (ulong)SilkKernels.AttentionGroupSize * (ulong)SilkKernels.MaxHeadDim)
