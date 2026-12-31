@@ -74,6 +74,8 @@ Nivara.AI.LocalLlamaModelSpec.RmsNormEps.get -> float
 Nivara.AI.LocalLlamaModelSpec.RmsNormEps.init -> void
 Nivara.AI.LocalLlamaModelSpec.RopeTheta.get -> float
 Nivara.AI.LocalLlamaModelSpec.RopeTheta.init -> void
+Nivara.AI.LocalLlamaModelSpec.SlidingWindow.get -> int
+Nivara.AI.LocalLlamaModelSpec.SlidingWindow.init -> void
 Nivara.AI.LocalLlamaModelSpec.SourceKind.get -> Nivara.AI.LocalModelSourceKind
 Nivara.AI.LocalLlamaModelSpec.SourceKind.init -> void
 Nivara.AI.LocalLlamaModelSpec.SourcePath.get -> string!

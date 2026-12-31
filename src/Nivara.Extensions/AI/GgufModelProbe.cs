@@ -36,6 +36,9 @@ public sealed record LocalLlamaModelSpec(
 {
     /// <summary>Gets embedded GGUF tokenizer capability reported by the probe.</summary>
     public GgufEmbeddedTokenizerCapability EmbeddedTokenizer { get; init; } = GgufEmbeddedTokenizerCapability.Missing;
+
+    /// <summary>Gets the uniform sliding-window size, or 0 when the model uses full-context attention.</summary>
+    public int SlidingWindow { get; init; }
 }
 
 /// <summary>
@@ -145,6 +148,7 @@ public static class GgufModelProbe
         var config = GgufQwenModelReader.BuildConfig(container, ToShapeOnlyTensorMap(shapeByMappedName), ggufPath);
         string tokenizerHint = GetTokenizerHint(container.Metadata);
         var embeddedTokenizer = DetectEmbeddedTokenizerCapability(container.Metadata, ggufPath);
+        int slidingWindow = GetOptionalSlidingWindow(container.Metadata, architecture);
 
         return new LocalLlamaModelSpec(
             SourceKind: LocalModelSourceKind.Gguf,
@@ -175,10 +179,12 @@ public static class GgufModelProbe
                 "swiglu",
                 config.AttentionBias ? "attention-bias" : "no-attention-bias",
                 config.TieWordEmbeddings ? "tied-embeddings" : "separate-lm-head",
+                slidingWindow > 0 ? $"sliding-window={slidingWindow}" : "full-attention",
                 embeddedTokenizer.IsSupported ? "embedded-tokenizer-supported" : "embedded-tokenizer-unavailable"
             ])
         {
-            EmbeddedTokenizer = embeddedTokenizer
+            EmbeddedTokenizer = embeddedTokenizer,
+            SlidingWindow = slidingWindow
         };
     }
 
@@ -234,6 +240,7 @@ public static class GgufModelProbe
         int bos = GetOptionalInt(root, "bos_token_id", 1);
         int eos = GetOptionalInt(root, "eos_token_id", 2);
         int pad = GetOptionalInt(root, "pad_token_id", eos);
+        int slidingWindow = GetOptionalHfSlidingWindow(root);
         string tokenizerHint = File.Exists(Path.Combine(modelDir, "tokenizer.json")) ? "hf-tokenizer-json" : "hf-bpe-vocab-merges";
 
         return new LocalLlamaModelSpec(
@@ -264,13 +271,15 @@ public static class GgufModelProbe
                 "gqa",
                 "swiglu",
                 attentionBias ? "attention-bias" : "no-attention-bias",
-                tieWordEmbeddings ? "tied-embeddings" : "separate-lm-head"
+                tieWordEmbeddings ? "tied-embeddings" : "separate-lm-head",
+                slidingWindow > 0 ? $"sliding-window={slidingWindow}" : "full-attention"
             ])
         {
             EmbeddedTokenizer = new GgufEmbeddedTokenizerCapability(
                 GgufEmbeddedTokenizerKind.None,
                 false,
-                "HF directory uses tokenizer files; embedded GGUF tokenizer metadata is not applicable")
+                "HF directory uses tokenizer files; embedded GGUF tokenizer metadata is not applicable"),
+            SlidingWindow = slidingWindow
         };
     }
 
@@ -314,16 +323,84 @@ public static class GgufModelProbe
         RequireMetadata(metadata, $"{prefix}.attention.layer_norm_rms_epsilon", source, issues);
         RequireMetadata(metadata, $"{prefix}.rope.freq_base", source, issues);
 
+        ValidateGgufSlidingWindow(metadata, prefix, source, issues);
+
         foreach (var key in metadata.Keys.OrderBy(k => k, StringComparer.Ordinal))
         {
-            string? capability = ClassifyUnsupportedMetadataKey(key);
+            string? capability = ClassifyUnsupportedMetadataKey(key, prefix);
             if (capability is not null)
                 issues.Add($"unsupported GGUF metadata feature '{key}' ({capability})");
         }
     }
 
-    static string? ClassifyUnsupportedMetadataKey(string key)
+    static void ValidateGgufSlidingWindow(Dictionary<string, object?> metadata, string architecturePrefix, string source, List<string> issues)
     {
+        string slidingWindowKey = $"{architecturePrefix}.attention.sliding_window";
+        bool hasSlidingWindow = metadata.TryGetValue(slidingWindowKey, out var slidingWindowValue) && slidingWindowValue is not null;
+        bool hasAlternatingPattern = metadata.Keys.Any(k =>
+            k.Contains("sliding_window_pattern", StringComparison.OrdinalIgnoreCase)
+            || k.Contains("sliding_window_type", StringComparison.OrdinalIgnoreCase)
+            || k.EndsWith(".attention.use_sliding_window", StringComparison.OrdinalIgnoreCase));
+
+        if (hasAlternatingPattern)
+        {
+            foreach (var key in metadata.Keys.Where(k =>
+                k.Contains("sliding_window_pattern", StringComparison.OrdinalIgnoreCase)
+                || k.Contains("sliding_window_type", StringComparison.OrdinalIgnoreCase)
+                || k.EndsWith(".attention.use_sliding_window", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                issues.Add($"unsupported GGUF metadata feature '{key}' (alternating/global-sliding attention pattern is not supported by the Llama-family baseline)");
+            }
+        }
+
+        if (!hasSlidingWindow)
+            return;
+
+        if (!TryConvertToInt(slidingWindowValue!, out int window))
+        {
+            issues.Add($"unsupported GGUF metadata feature '{slidingWindowKey}' in '{source}' (sliding window must be an integer value)");
+            return;
+        }
+
+        if (window <= 0)
+            issues.Add($"unsupported GGUF metadata feature '{slidingWindowKey}' (sliding window must be a positive integer; got {window})");
+    }
+
+    static int GetOptionalSlidingWindow(Dictionary<string, object?> metadata, string architecturePrefix)
+    {
+        string slidingWindowKey = $"{architecturePrefix}.attention.sliding_window";
+        if (!metadata.TryGetValue(slidingWindowKey, out var value) || value is null)
+            return 0;
+        return ConvertToIntOrDefault(value, 0);
+    }
+
+    static int ConvertToIntOrDefault(object value, int defaultValue)
+        => TryConvertToInt(value, out int result) ? result : defaultValue;
+
+    static bool TryConvertToInt(object value, out int result)
+    {
+        switch (value)
+        {
+            case int i: result = i; return true;
+            case uint u when u <= int.MaxValue: result = (int)u; return true;
+            case long l when l >= int.MinValue && l <= int.MaxValue: result = (int)l; return true;
+            case ulong ul when ul <= int.MaxValue: result = (int)ul; return true;
+            case short s: result = s; return true;
+            case ushort us: result = us; return true;
+            case byte b: result = b; return true;
+            case sbyte sb: result = sb; return true;
+            default: result = default; return false;
+        }
+    }
+
+    static string? ClassifyUnsupportedMetadataKey(string key, string architecturePrefix)
+    {
+        if (string.Equals(key, $"{architecturePrefix}.attention.sliding_window", StringComparison.OrdinalIgnoreCase))
+            return null; // handled/validated explicitly
+        if (key.Contains("sliding_window_pattern", StringComparison.OrdinalIgnoreCase)
+            || key.Contains("sliding_window_type", StringComparison.OrdinalIgnoreCase)
+            || key.EndsWith(".attention.use_sliding_window", StringComparison.OrdinalIgnoreCase))
+            return null; // reported explicitly by ValidateGgufSlidingWindow
         if (key.Contains("sliding_window", StringComparison.OrdinalIgnoreCase))
             return "sliding-window/alternating-attention is not supported by the Llama-family baseline";
         if (key.Contains("logit_softcap", StringComparison.OrdinalIgnoreCase) || key.Contains("logit_softcapping", StringComparison.OrdinalIgnoreCase))
@@ -685,28 +762,19 @@ public static class GgufModelProbe
         RequireHf(root, "max_position_embeddings", source, issues);
         RequireHf(root, "rms_norm_eps", source, issues);
 
-        bool hasUseSlidingWindow = root.TryGetProperty("use_sliding_window", out var usw)
-            && usw.ValueKind is JsonValueKind.True or JsonValueKind.False;
-        bool useSlidingWindow = hasUseSlidingWindow && usw.GetBoolean();
-        bool slidingWindowExplicitlyDisabled = hasUseSlidingWindow && !useSlidingWindow;
+        ValidateHfSlidingWindow(root, source, issues);
 
         foreach (var prop in root.EnumerateObject())
         {
-            if (string.Equals(prop.Name, "use_sliding_window", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(prop.Name, "use_sliding_window", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(prop.Name, "sliding_window", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(prop.Name, "max_window_layers", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(prop.Name, "sliding_window_pattern", StringComparison.OrdinalIgnoreCase))
             {
-                if (useSlidingWindow)
-                    issues.Add($"unsupported HF config feature '{prop.Name}' (sliding-window/alternating-attention is not supported by the Llama-family baseline)");
-                continue;
+                continue; // handled by ValidateHfSlidingWindow
             }
 
-            if (string.Equals(prop.Name, "sliding_window", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!slidingWindowExplicitlyDisabled)
-                    issues.Add($"unsupported HF config feature '{prop.Name}' (sliding-window/alternating-attention is not supported by the Llama-family baseline)");
-                continue;
-            }
-
-            string? capability = ClassifyUnsupportedMetadataKey(prop.Name);
+            string? capability = ClassifyUnsupportedMetadataKey(prop.Name, architecture);
             if (capability is not null)
                 issues.Add($"unsupported HF config feature '{prop.Name}' ({capability})");
         }
@@ -723,6 +791,88 @@ public static class GgufModelProbe
                 // llama baseline is supported.
             }
         }
+    }
+
+    static void ValidateHfSlidingWindow(JsonElement root, string source, List<string> issues)
+    {
+        bool hasUseSlidingWindow = root.TryGetProperty("use_sliding_window", out var usw)
+            && usw.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        bool useSlidingWindow = hasUseSlidingWindow && usw.GetBoolean();
+        bool slidingWindowExplicitlyDisabled = hasUseSlidingWindow && !useSlidingWindow;
+
+        bool hasSlidingWindow = root.TryGetProperty("sliding_window", out var sw);
+        bool hasPattern = root.TryGetProperty("sliding_window_pattern", out _);
+        bool hasMaxWindowLayers = root.TryGetProperty("max_window_layers", out var maxWindowLayersEl);
+
+        if (hasPattern)
+        {
+            issues.Add($"unsupported HF config feature 'sliding_window_pattern' in '{source}' (alternating/global-sliding attention pattern is not supported by the Llama-family baseline)");
+        }
+
+        if (slidingWindowExplicitlyDisabled)
+            return; // explicit disable; metadata may still carry sliding_window/max_window_layers.
+
+        if (useSlidingWindow)
+        {
+            if (!hasSlidingWindow || sw.ValueKind != JsonValueKind.Number || !sw.TryGetInt32(out int window) || window <= 0)
+            {
+                issues.Add($"unsupported HF config feature 'use_sliding_window' in '{source}' (active sliding window requires a positive integer 'sliding_window')");
+                return;
+            }
+
+            // max_window_layers < num_hidden_layers means some layers remain global (alternating pattern).
+            if (hasMaxWindowLayers && maxWindowLayersEl.ValueKind == JsonValueKind.Number && maxWindowLayersEl.TryGetInt32(out int maxWindowLayers))
+            {
+                int numLayers = root.TryGetProperty("num_hidden_layers", out var nl) && nl.ValueKind == JsonValueKind.Number && nl.TryGetInt32(out int n) ? n : int.MaxValue;
+                if (maxWindowLayers < numLayers)
+                {
+                    issues.Add($"unsupported HF config feature 'max_window_layers' in '{source}' (alternating global/sliding attention pattern is not supported by the Llama-family baseline; max_window_layers={maxWindowLayers}, num_hidden_layers={numLayers})");
+                }
+            }
+
+            return;
+        }
+
+        // No use_sliding_window flag: Mistral-style configs declare a uniform sliding_window only.
+        if (hasSlidingWindow)
+        {
+            if (sw.ValueKind == JsonValueKind.Null)
+                return;
+
+            if (sw.ValueKind != JsonValueKind.Number || !sw.TryGetInt32(out int window) || window <= 0)
+            {
+                issues.Add($"unsupported HF config feature 'sliding_window' in '{source}' (sliding window must be a positive integer when present)");
+                return;
+            }
+
+            if (hasMaxWindowLayers && maxWindowLayersEl.ValueKind == JsonValueKind.Number && maxWindowLayersEl.TryGetInt32(out int maxWindowLayers))
+            {
+                int numLayers = root.TryGetProperty("num_hidden_layers", out var nl) && nl.ValueKind == JsonValueKind.Number && nl.TryGetInt32(out int n) ? n : int.MaxValue;
+                if (maxWindowLayers < numLayers)
+                {
+                    issues.Add($"unsupported HF config feature 'max_window_layers' in '{source}' (alternating global/sliding attention pattern is not supported by the Llama-family baseline; max_window_layers={maxWindowLayers}, num_hidden_layers={numLayers})");
+                }
+            }
+        }
+    }
+
+    static int GetOptionalHfSlidingWindow(JsonElement root)
+    {
+        bool hasUseSlidingWindow = root.TryGetProperty("use_sliding_window", out var usw)
+            && usw.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        bool slidingWindowExplicitlyDisabled = hasUseSlidingWindow && !usw.GetBoolean();
+        if (slidingWindowExplicitlyDisabled)
+            return 0;
+
+        bool useSlidingWindow = hasUseSlidingWindow && usw.GetBoolean();
+        if (root.TryGetProperty("sliding_window", out var sw) && sw.ValueKind == JsonValueKind.Number && sw.TryGetInt32(out int window) && window > 0)
+        {
+            // use_sliding_window absent (Mistral-style) or explicitly true => active uniform window.
+            if (!hasUseSlidingWindow || useSlidingWindow)
+                return window;
+        }
+
+        return 0;
     }
 
     static void RequireHf(JsonElement root, string name, string source, List<string> issues)

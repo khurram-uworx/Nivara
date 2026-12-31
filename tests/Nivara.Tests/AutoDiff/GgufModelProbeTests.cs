@@ -190,6 +190,71 @@ public class GgufModelProbeTests
     }
 
     [Test]
+    public void ProbeGguf_UniformSlidingWindow_AcceptsAndReportsCapability()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            // Witness-shaped: llama/qwen2-family GGUF with uniform sliding window metadata (Mistral-style key).
+            var path = Path.Combine(dir, "sliding.gguf");
+            WriteMinimalGguf(path, architecture: "llama", includeOutputWeight: false, includeBias: false,
+                extraMetadataKey: "llama.attention.sliding_window", extraMetadataUInt: 4096);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.Architecture, Is.EqualTo("llama"));
+            Assert.That(spec.SlidingWindow, Is.EqualTo(4096));
+            Assert.That(spec.DetectedCapabilities, Does.Contain("sliding-window=4096"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_AlternatingSlidingWindowPattern_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "sliding-pattern.gguf");
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: false,
+                extraMetadataKey: "qwen2.attention.sliding_window_pattern", extraMetadataString: "alternating");
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.ProbeGguf(path));
+
+            Assert.That(ex!.Message, Does.Contain("sliding_window_pattern"));
+            Assert.That(ex.Message, Does.Contain("alternating").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_InvalidSlidingWindow_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "sliding-bad.gguf");
+            WriteMinimalGguf(path, architecture: "llama", includeOutputWeight: false, includeBias: false,
+                extraMetadataKey: "llama.attention.sliding_window", extraMetadataUInt: 0);
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.ProbeGguf(path));
+
+            Assert.That(ex!.Message, Does.Contain("sliding_window"));
+            Assert.That(ex.Message, Does.Contain("positive integer").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
     public void Probe_SourceDetection_UnsupportedFileExtension_FailsLoudly()
     {
         var dir = CreateTempDir();
@@ -309,6 +374,7 @@ public class GgufModelProbeTests
 
             Assert.That(spec.Architecture, Is.EqualTo("qwen2"));
             Assert.That(spec.SourceKind, Is.EqualTo(LocalModelSourceKind.HfDirectory));
+            Assert.That(spec.SlidingWindow, Is.EqualTo(0));
         }
         finally
         {
@@ -317,7 +383,28 @@ public class GgufModelProbeTests
     }
 
     [Test]
-    public void ProbeHfDirectory_ActiveSlidingWindow_FailsLoudly()
+    public void ProbeHfDirectory_MistralStyleSlidingWindow_AcceptsBaseline()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            WriteHfDir(dir, modelType: "llama", architectures: "LlamaForCausalLM", attentionBias: false,
+                extraConfigFields: "\"sliding_window\":4096");
+
+            var spec = GgufModelProbe.Probe(dir);
+
+            Assert.That(spec.Architecture, Is.EqualTo("llama"));
+            Assert.That(spec.SlidingWindow, Is.EqualTo(4096));
+            Assert.That(spec.DetectedCapabilities, Does.Contain("sliding-window=4096"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeHfDirectory_ActiveUniformSlidingWindow_AcceptsBaseline()
     {
         var dir = CreateTempDir();
         try
@@ -325,10 +412,31 @@ public class GgufModelProbeTests
             WriteHfDir(dir, modelType: "qwen2", architectures: "Qwen2ForCausalLM", attentionBias: false,
                 extraConfigFields: "\"sliding_window\":32768,\"use_sliding_window\":true");
 
+            var spec = GgufModelProbe.Probe(dir);
+
+            Assert.That(spec.Architecture, Is.EqualTo("qwen2"));
+            Assert.That(spec.SlidingWindow, Is.EqualTo(32768));
+            Assert.That(spec.DetectedCapabilities, Does.Contain("sliding-window=32768"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeHfDirectory_AlternatingSlidingWindowPattern_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            WriteHfDir(dir, modelType: "qwen2", architectures: "Qwen2ForCausalLM", attentionBias: false,
+                extraConfigFields: "\"sliding_window\":32768,\"use_sliding_window\":true,\"max_window_layers\":0");
+
             var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.Probe(dir));
 
-            Assert.That(ex!.Message, Does.Contain("sliding_window").IgnoreCase);
-            Assert.That(ex.Message, Does.Contain("not supported").IgnoreCase);
+            Assert.That(ex!.Message, Does.Contain("max_window_layers").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("alternating").IgnoreCase);
         }
         finally
         {
@@ -597,7 +705,8 @@ public class GgufModelProbeTests
         int? unkTokenId = null,
         int? padTokenId = null,
         string? chatTemplate = null,
-        GgmlType? tensorType = null)
+        GgmlType? tensorType = null,
+        uint? extraMetadataUInt = null)
     {
         using var stream = File.Create(path);
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
@@ -680,6 +789,8 @@ public class GgufModelProbeTests
             AddF32(extraMetadataKey, extraMetadataFloat.Value);
         if (extraMetadataKey is not null && extraMetadataString is not null)
             AddString(extraMetadataKey, extraMetadataString);
+        if (extraMetadataKey is not null && extraMetadataUInt is not null)
+            AddU32(extraMetadataKey, extraMetadataUInt.Value);
 
         if (omitMetadataKey is not null)
             metadata = metadata.Where(m => !string.Equals(m.Key, omitMetadataKey, StringComparison.Ordinal)).ToList();
