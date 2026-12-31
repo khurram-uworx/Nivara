@@ -24,7 +24,7 @@ public static class QuantizationKnob
 
     /// <summary>
     /// Parses a canonical --quantization value (none|int8|int4). Throws ArgumentException with a clear message on invalid input.
-    /// Q4K is intentionally not a generic CLI value (GGUF-specific path).
+    /// GgufRawQuantized is intentionally not a generic CLI value (GGUF-specific path).
     /// </summary>
     public static SilkWeightQuantization Parse(string value, string optionName = QuantizationOption)
     {
@@ -85,7 +85,7 @@ public static class QuantizationKnob
         SilkWeightQuantization.None => "none",
         SilkWeightQuantization.Int8Block32 => "int8",
         SilkWeightQuantization.Int4Block32 => "int4",
-        SilkWeightQuantization.Q4K => "q4k",
+        SilkWeightQuantization.GgufRawQuantized => "gguf-raw",
         _ => quantization.ToString()
     };
 

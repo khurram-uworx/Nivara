@@ -21,7 +21,7 @@ public sealed partial class SilkQwenGpuRunner
         this.config = config;
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
+        ggufRawWeights = quantization == SilkWeightQuantization.GgufRawQuantized;
         if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !ggufRawWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
         if (ggufRawWeights)

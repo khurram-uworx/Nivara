@@ -8,10 +8,10 @@ namespace Nivara.Tests.AutoDiff;
 public sealed class SilkQwenGgufQ4KPlumbingTests
 {
     [Test]
-    public void SilkWeightQuantization_Q4K_IsExplicitValue()
+    public void SilkWeightQuantization_GgufRawQuantized_IsExplicitValue()
     {
-        Assert.That((int)SilkWeightQuantization.Q4K, Is.EqualTo(3));
-        Assert.That(SilkWeightQuantization.Q4K.ToString(), Is.EqualTo("Q4K"));
+        Assert.That((int)SilkWeightQuantization.GgufRawQuantized, Is.EqualTo(3));
+        Assert.That(SilkWeightQuantization.GgufRawQuantized.ToString(), Is.EqualTo("GgufRawQuantized"));
     }
 
     [Test]
@@ -43,11 +43,11 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
     }
 
     [Test]
-    public void SilkQwenSession_GgufConstructor_RejectsNonQ4KQuantization()
+    public void SilkQwenSession_GgufConstructor_RejectsNonGgufRawQuantizedMode()
     {
         var config = new QwenSilkConfig { VocabSize = 16, HiddenSize = 8, IntermediateSize = 16, NumAttentionHeads = 2, NumKeyValueHeads = 2, NumHiddenLayers = 1, MaxPositionEmbeddings = 8, RmsNormEps = 1e-6f, RopeTheta = 10000f };
         var ex = Assert.Throws<NotSupportedException>(() => new SilkQwenSession(config, "missing.gguf", SilkWeightQuantization.Int8Block32));
-        Assert.That(ex!.Message, Does.Contain("Q4K"));
+        Assert.That(ex!.Message, Does.Contain(nameof(SilkWeightQuantization.GgufRawQuantized)));
     }
 
     static void WriteTinyQwen2Gguf(string path)
@@ -283,7 +283,7 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
             int f32Tok2 = f32Runner.ForwardCachedArgmax(f32Tok1, prompt.Length);
             int f32Tok3 = f32Runner.ForwardCachedArgmax(f32Tok2, prompt.Length + 1);
 
-            using var q4kRunner = new SilkQwenGpuRunner(runtime, config, ggufTensors, "test", SilkWeightQuantization.Q4K);
+            using var q4kRunner = new SilkQwenGpuRunner(runtime, config, ggufTensors, "test", SilkWeightQuantization.GgufRawQuantized);
             int q4kTok1 = q4kRunner.ForwardPrefillArgmax(prompt);
             int q4kTok2 = q4kRunner.ForwardCachedArgmax(q4kTok1, prompt.Length);
             int q4kTok3 = q4kRunner.ForwardCachedArgmax(q4kTok2, prompt.Length + 1);
@@ -364,7 +364,7 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
                 RopeTheta = ggufConfig.RopeTheta
             };
 
-            using var runner = new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K);
+            using var runner = new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.GgufRawQuantized);
             int[] prompt = [151643, 151644, 8948, 198, 2610, 525, 264, 10950, 17847, 13, 151645, 198, 151644, 872, 198, 3838, 374, 279, 6722, 315, 9625, 30, 151645, 198, 151644, 77091, 198];
             int first = runner.ForwardPrefillArgmax(prompt);
             Assert.That(first, Is.GreaterThanOrEqualTo(0).And.LessThan(config.VocabSize));

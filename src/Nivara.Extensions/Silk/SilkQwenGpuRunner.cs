@@ -220,9 +220,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         this.flashDecodeKvChunkSize = flashDecodeKvChunkSize;
         int8Weights = false;
         int4Weights = false;
-        ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
+        ggufRawWeights = quantization == SilkWeightQuantization.GgufRawQuantized;
         if (!ggufRawWeights)
-            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization mode (raw GGUF path). Got '{quantization}'.");
+            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.GgufRawQuantized)} quantization mode (raw GGUF path). Got '{quantization}'.");
         this.bf16Weights = false;
 
         hiddenDim = config.HiddenSize;
@@ -395,7 +395,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         int flashDecodeKvChunkSize = 256)
     {
         var (_, tensors) = Nivara.AI.GgufQwenModelReader.LoadRawMapped(ggufPath);
-        return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K, flashDecodeMode, flashDecodeKvChunkSize);
+        return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.GgufRawQuantized, flashDecodeMode, flashDecodeKvChunkSize);
     }
     /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
@@ -434,7 +434,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
+        ggufRawWeights = quantization == SilkWeightQuantization.GgufRawQuantized;
         if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !ggufRawWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
         this.bf16Weights = false && !int8Weights && !int4Weights && !ggufRawWeights;

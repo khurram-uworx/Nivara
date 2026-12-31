@@ -2716,7 +2716,7 @@ static Nivara.AI.LoraAdapterIO.LoadAuto(string! path) -> Nivara.AI.LoraAdapterAr
 Nivara.AI.LlamaLoraExtensions
 static Nivara.AI.LlamaLoraExtensions.AttachLora<TModel, TWeight>(this Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, Nivara.AI.LoraAdapterArtifact! artifact) -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>!
 static Nivara.AI.LlamaLoraExtensions.AttachLora<TModel, TWeight>(this Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, System.Collections.Generic.IReadOnlyList<string!>! targets, int rank, float alpha) -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>!
-Nivara.Silk.SilkWeightQuantization.Q4K = 3 -> Nivara.Silk.SilkWeightQuantization
+Nivara.Silk.SilkWeightQuantization.GgufRawQuantized = 3 -> Nivara.Silk.SilkWeightQuantization
 static Nivara.Silk.SilkQwenSession.OpenGgufQ4K(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
 Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, Nivara.Silk.SilkWeightQuantization quantization, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> void
 Nivara.AI.EmbeddingProfile
