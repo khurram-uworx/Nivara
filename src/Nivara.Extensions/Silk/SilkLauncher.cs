@@ -2039,6 +2039,17 @@ internal static class SilkLauncher
         GemmGrid(runtime, SilkKernels.GemmQ8_0, aRows, bCols);
     }
 
+    public static void GemmQ4_0(SilkRuntime runtime, nint a, nint b, nint c, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmQ4_0, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmQ4_0, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmQ4_0, 2, c);
+        runtime.SetUInt32(SilkKernels.GemmQ4_0, 3, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmQ4_0, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmQ4_0, 5, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmQ4_0, aRows, bCols);
+    }
+
     public static void GemmSwiGlu(SilkRuntime runtime, nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
     {
         runtime.SetBuffer(SilkKernels.GemmSwiGlu, 0, a);

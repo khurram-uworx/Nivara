@@ -1571,7 +1571,7 @@ public static class Qwen
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
         if (session.UsesF32PrefillFallback)
-            Console.WriteLine("Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.");
+            Console.WriteLine("Note: GGUF raw path keeps native buffers for Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 and transposed F16/BF16 projections. Embedding gather for F16/BF16/Q4_0 still uses F32. Unsupported tensor types fail at load.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
@@ -1619,7 +1619,7 @@ public static class Qwen
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
         if (session.UsesF32PrefillFallback)
-            Console.WriteLine("Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.");
+            Console.WriteLine("Note: GGUF raw path keeps native buffers for Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 and transposed F16/BF16 projections. Embedding gather for F16/BF16/Q4_0 still uses F32. Unsupported tensor types fail at load.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (profile)

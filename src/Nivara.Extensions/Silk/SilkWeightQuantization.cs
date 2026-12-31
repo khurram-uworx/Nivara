@@ -9,6 +9,6 @@ public enum SilkWeightQuantization
     Int8Block32 = 1,
     /// <summary>Experimental: quantize decode weights to INT4 block-32 with in-kernel dequant (synthetic probe / perf viability).</summary>
     Int4Block32 = 2,
-    /// <summary>GGUF raw quantized-weight path (used by OpenGguf): keeps decoder-supported GGUF projection tensors in native/raw form where supported (Q4_K/Q5_0/Q6_K/Q8_0) and dequantizes other supported types to F32 as required.</summary>
+    /// <summary>GGUF raw path (used by OpenGguf): Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 stay in native raw buffers; F16/BF16 stay in transposed 16-bit buffers. Other tensor types fail loudly.</summary>
     GgufRawQuantized = 3,
 }

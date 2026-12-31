@@ -120,7 +120,7 @@ public sealed class SilkQwenGgufRealSmokeTests
         };
     }
 
-    static string? ResolveWitnessPath(string fileName)
+    internal static string? ResolveWitnessPath(string fileName)
     {
         string? dir = Environment.GetEnvironmentVariable("NIVARA_TEST_QWEN25_GGUF_DIR");
         if (!string.IsNullOrWhiteSpace(dir))
@@ -148,6 +148,6 @@ public sealed class SilkQwenGgufRealSmokeTests
         return null;
     }
 
-    static string WitnessMissingMessage(string fileName)
+    internal static string WitnessMissingMessage(string fileName)
         => $"Real GGUF witness '{fileName}' not present. Set NIVARA_TEST_QWEN25_GGUF_DIR or download: hf download Qwen/Qwen2.5-0.5B-Instruct-GGUF {fileName} --local-dir D:\\models\\Qwen2.5-0.5B-Instruct-GGUF";
 }

@@ -67,7 +67,7 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 
 - Source: local GGUF file or local HF safetensors model directory.
 - Architecture family/features: models that map to the current Llama-family runtime baseline (`LlamaForCausalLM`) with RMSNorm, RoPE, GQA, SwiGLU MLP, and no q/k norm, no attention gate, no logit softcapping, no alternating sliding-window pattern, no MoE/vision/unsupported block semantics.
-- GGUF tensor types: decoder-supported types (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
+- GGUF tensor types: decoder-supported types (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly. Silk raw execution keeps native buffers for `Q4_K`/`Q5_0`/`Q6_K`/`Q8_0`/`Q4_0` and transposed 16-bit buffers for `F16`/`BF16` (#2140). Embedding gather for the narrow and Q4_0 types still uses F32.
 - Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <dir>` in Phase 1 (no GGUF tokenizer extraction).
 - Chat template: `auto`/`qwen`/`llama` resolved to existing qwen or llama/smollm template.
 - Execution: Silk/OpenCL only; interactive REPL and `--text` single-shot. Missing `--silk` or no usable Silk path for the model fails loudly. No CPU chat path.
@@ -109,6 +109,8 @@ Phase 2 issues (Silk-only, witness-driven; pickup order):
 | 3 | [#2132](https://github.com/khurram-uworx/Nivara/issues/2132) GGUF chat Phase 2: witness-driven Silk runtime feature gates | in progress (PR pending) | First witness-driven slice landed: uniform sliding-window attention gated end-to-end for supported llama/qwen2 baseline (GGUF `*.attention.sliding_window`; HF active `use_sliding_window`+`sliding_window` or Mistral-style `sliding_window`, with no alternating pattern). Probe/spec carry `SlidingWindow`; Silk loader/config/runtime apply causal/decode (incl. flash-decode partial) window bound; full-context remains default. Alternating/global-sliding patterns (`sliding_window_pattern`, `max_window_layers < num_hidden_layers`) and other named features (q/k norm, softcapping, attention gate, extra post norms, arch remap) remain loudly unsupported. External `Superintelligence-1-Q4_K_M.gguf` witness still blocked by architecture/other features. |
 
 Phase 1 (complete): #2123 probe/gate, #2124 loader/Silk bundle, #2125 `--chat` mode/tests/docs. Pause note resolved: Phase 2 issues opened; real GGUF witnesses drive scope/order.
+
+Follow-up (#2140): F16, BF16, and Q4_0 now execute natively on the Silk raw path. F16/BF16 projections and LM heads are transposed 16-bit buffers on the existing narrow GEMMs. Q4_0 keeps raw bytes and uses scalar `gemm_q4_0` (decoder nibble layout). Decode is unfused RMSNorm + that GEMM + existing bias/RoPE/SwiGLU/Add. Embedding gather for those types remains F32. BF16 has no file in `Qwen/Qwen2.5-0.5B-Instruct-GGUF`; its proof is synthetic. Unsupported types still fail loudly.
 
 ## Manual witness commands (local)
 
