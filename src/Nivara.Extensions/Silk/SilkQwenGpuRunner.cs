@@ -198,8 +198,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class for native GGUF quantized weights.
     /// </summary>
     /// <remarks>
-    /// Stores native GGUF quantized super-block/block bytes on device for Q4_K/Q5_0/Q6_K/Q8_0 projections (no dequant-to-F32/requantization).
-    /// F32 tensors are uploaded as F32. Prefill uses dequantized F32 copies for quantized projections.
+    /// Stores native GGUF quantized buffers for Q4_K/Q5_0/Q6_K/Q8_0 projections. F32 tensors are uploaded as F32.
+    /// F16, BF16, and Q4_0 are intentionally dequantized to F32 (<see cref="GgufRawWeightPolicy"/>). Prefill of native quantized projections also keeps a dequantized F32 copy.
     /// </remarks>
     internal SilkQwenGpuRunner(
         SilkRuntime runtime,
@@ -255,8 +255,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             tokEmbInt8 = 0; tokEmbInt8Scale = 0; tokEmbInt8NumBlocks = 0;
             tokEmbInt4 = 0; tokEmbInt4Scale = 0; tokEmbInt4NumBlocks = 0;
 
-            // Store native embedding buffer for LM head when quantized.
-            if (emb.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+            // Store native embedding buffer for LM head when the type has a native quantized GEMV.
+            if (GgufRawWeightPolicy.KeepsNativeQuantizedBuffer(emb.Info.Type))
             {
                 tokEmbQuantBuf = runtime.AllocateBytes((ulong)emb.RawBytes.Length);
                 runtime.Upload(tokEmbQuantBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(emb.RawBytes.AsSpan()));
@@ -264,7 +264,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             }
             else
             {
-                // F32/BF16/F16 embedding: dequantized F32 already in tokEmb; use F32 LM head path.
+                // F32, or intentional F16/BF16/Q4_0 dequant: GatherRows already holds F32. LM head uses transposed F32.
+                GgufRawWeightPolicy.RequireF32BufferExecution(emb.Info.Type, "model.embed_tokens.weight");
                 tokEmbQuantBuf = 0;
                 tokEmbQuantType = Nivara.AI.GgmlType.F32;
                 // Need transposed F32 for F32 lm head path.
@@ -285,7 +286,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             if (tensors.TryGetValue("lm_head.weight", out var lmHead))
             {
                 separateLmHead = true;
-                if (lmHead.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+                if (GgufRawWeightPolicy.KeepsNativeQuantizedBuffer(lmHead.Info.Type))
                 {
                     lmHeadQuantBuf = runtime.AllocateBytes((ulong)lmHead.RawBytes.Length);
                     runtime.Upload(lmHeadQuantBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(lmHead.RawBytes.AsSpan()));
@@ -294,6 +295,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 }
                 else
                 {
+                    GgufRawWeightPolicy.RequireF32BufferExecution(lmHead.Info.Type, "lm_head.weight");
                     var lmDecoded = Nivara.AI.GgufTensorDecoder.Decode(lmHead.Info, lmHead.RawBytes, sourcePath);
                     var lmTransposed = Transpose2D(lmDecoded.Data, lmDecoded.Shape);
                     lmHeadTransposed = runtime.Allocate(lmTransposed.Length);
@@ -556,7 +558,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
-    /// <summary>Gets whether GGUF quantized weights are active (native quantized GEMM/GEMV kernels for supported types, with dequantized F32 copies retained as bounded fallback for unsupported types).</summary>
+    /// <summary>Gets whether the GGUF raw path is active. Native quantized GEMM/GEMV covers Q4_K/Q5_0/Q6_K/Q8_0; F16/BF16/Q4_0 are intentionally executed as dequantized F32.</summary>
     internal bool UsesF32PrefillFallback => ggufRawWeights;
 
     /// <summary>
@@ -2645,7 +2647,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 return (f32, Nivara.AI.GgmlType.F32, 0);
             }
 
-            if (t.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+            if (GgufRawWeightPolicy.KeepsNativeQuantizedBuffer(t.Info.Type))
             {
                 // Native quantized buffer (GGUF raw bytes) for decode GEMV kernels.
                 nint qbuf = owner.runtime.AllocateBytes((ulong)t.RawBytes.Length);
@@ -2659,7 +2661,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 return (qbuf, t.Info.Type, f32);
             }
 
-            // Other supported GGUF types (BF16/F16/Q4_0): explicit dequant to F32.
+            // F16/BF16/Q4_0: intentional dequantized-F32 execution. Any other type fails here, not by silent dequant.
+            GgufRawWeightPolicy.RequireF32BufferExecution(t.Info.Type, key);
             {
                 var decoded = Nivara.AI.GgufTensorDecoder.Decode(t.Info, t.RawBytes, sourcePath);
                 float[] transposed = Transpose2D(decoded.Data, decoded.Shape);
