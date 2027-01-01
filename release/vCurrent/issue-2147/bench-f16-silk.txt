@@ -1,0 +1,8 @@
+=== Nivara HuggingFace Inference ===
+
+=== Qwen2.5 GGUF: KV-cache decode benchmark -- Silk ===
+FlashDecode: Off (kvChunk=256)
+Device: Intel(R) Iris(R) Xe Graphics | OpenCL driver 31.0.101.5333 | Intel(R) Corporation  Model build: 7892 ms
+Note: GGUF raw path keeps native buffers for Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 and transposed F16/BF16 projections. Embedding gather for F16/BF16/Q4_0 still uses F32. Unsupported tensor types fail at load.
+Generated 7 tokens in 1.87s (3.75 tok/s)
+Assistant: The capital of France is Paris.
