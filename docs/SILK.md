@@ -983,6 +983,14 @@ dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weig
 dotnet run -c Release --project samples/NivaraInference -- qwen --gguf <path> --silk profile
 ```
 
+- **GGUF raw decode witness (human-run, #2147):** compare same-model GGUF quantizations on the Silk GGUF raw path. Run sequentially (never parallel). Use a real model (not tiny synthetic) when deciding whether unfused F16/Q4_0 dispatch is the limiter.
+
+```bat
+dotnet run -c Release --project samples/NivaraInference -- qwen benchmark --silk --gguf <qwen2.5-0.5b-q8_0.gguf> --model-dir samples/data/qwen2.5-0.5b-instruct
+dotnet run -c Release --project samples/NivaraInference -- qwen benchmark --silk --gguf <qwen2.5-0.5b-q4_0.gguf> --model-dir samples/data/qwen2.5-0.5b-instruct
+dotnet run -c Release --project samples/NivaraInference -- qwen benchmark --silk --gguf <qwen2.5-0.5b-fp16.gguf> --model-dir samples/data/qwen2.5-0.5b-instruct
+```
+
 - **#1453 fusion experiment:** Q+K rotary fused into one `rotary_qk` dispatch
   (`SilkKernels.RotaryQk`, `SilkLauncher.RotaryQk`), replacing two `rotary` dispatches per layer
   per token in SmolLM/Qwen prefill and cached decode. Expected dispatch reduction: one kernel per

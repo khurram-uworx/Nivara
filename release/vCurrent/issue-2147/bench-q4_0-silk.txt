@@ -1,0 +1,8 @@
+=== Nivara HuggingFace Inference ===
+
+=== Qwen2.5 GGUF: KV-cache decode benchmark -- Silk ===
+FlashDecode: Off (kvChunk=256)
+Device: Intel(R) Iris(R) Xe Graphics | OpenCL driver 31.0.101.5333 | Intel(R) Corporation  Model build: 1415 ms
+Note: GGUF raw path keeps native buffers for Q4_K/Q5_0/Q6_K/Q8_0/Q4_0 and transposed F16/BF16 projections. Embedding gather for F16/BF16/Q4_0 still uses F32. Unsupported tensor types fail at load.
+Generated 101 tokens in 14.94s (6.76 tok/s)
+Assistant: The capital of France is Paris. It is the largest city in Europe and the largest city in the world by population. Paris is a city with a rich history and culture, and it is also a major economic and political center of the world. It is known for its iconic landmarks such as the Eiffel Tower, the Louvre Museum, and the Notre-Dame Cathedral. Paris is also a center for art, music, and literature, and it is a hub for many cultural events and festivals.

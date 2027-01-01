@@ -86,6 +86,36 @@ public sealed class GgufRawNativeExecutionTests
     public void TinyQ4_0Model_PrefillAndDecode_ProduceInRangeTokens_WhenOpenClAvailable()
         => AssertTinyModelRuns(GgmlType.Q4_0);
 
+    [Test]
+    [Category("Gpu")]
+    public void TinyBf16Model_PrefillAndDecode_FixedPrompt_MatchesExpectedTokens_WhenOpenClAvailable()
+    {
+        using SilkRuntime runtime = OpenRuntime();
+        const int hidden = 32;
+        const int inter = 64;
+        const int heads = 4;
+        const int kvHeads = 2;
+        const int vocab = 16;
+        var tensors = BuildTinyModel(hidden, inter, heads, kvHeads, vocab, GgmlType.BF16);
+        var config = new QwenSilkConfig
+        {
+            VocabSize = vocab,
+            HiddenSize = hidden,
+            IntermediateSize = inter,
+            NumAttentionHeads = heads,
+            NumKeyValueHeads = kvHeads,
+            NumHiddenLayers = 1,
+            MaxPositionEmbeddings = 32,
+            RmsNormEps = 1e-6f,
+            RopeTheta = 10000f
+        };
+
+        using var runner = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic-native", SilkWeightQuantization.GgufRawQuantized);
+        int first = runner.ForwardPrefillArgmax([1, 2, 3, 4]);
+        int second = runner.ForwardCachedArgmax(first, 4);
+        Assert.That((first, second), Is.EqualTo((12, 14)));
+    }
+
     static void AssertTinyModelRuns(GgmlType projectionType)
     {
         using SilkRuntime runtime = OpenRuntime();
