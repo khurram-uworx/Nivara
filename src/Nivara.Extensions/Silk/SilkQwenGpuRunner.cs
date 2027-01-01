@@ -1719,8 +1719,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.BF16: SilkLauncher.RmsNormGemvSubgroupBf16(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.F16:
-                case Nivara.AI.GgmlType.BF16:
                 case Nivara.AI.GgmlType.Q4_0:
                     ProjectNativeGemmSlots(x, gamma, slots, types[0], hasBias, aCols, eps);
                     return;
@@ -1740,8 +1740,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.BF16: SilkLauncher.RmsNormGemvSubgroupBf16(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.F16:
-                case Nivara.AI.GgmlType.BF16:
                 case Nivara.AI.GgmlType.Q4_0:
                     ProjectNativeGemmSlots(x, gamma, group, types[i], hasBias, aCols, eps);
                     break;
@@ -1760,8 +1760,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             case Nivara.AI.GgmlType.Q4_K: SilkLauncher.GemmGemvAddQ4KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.Q6_K: SilkLauncher.GemmGemvAddQ6KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.F32: SilkLauncher.GemmGemvAdd(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.BF16: SilkLauncher.GemmGemvAddSubgroupBf16(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.F16:
-            case Nivara.AI.GgmlType.BF16:
             case Nivara.AI.GgmlType.Q4_0:
                 ProjectNativeGemm(a, b, projected.Handle, 1, aCols, bCols, type);
                 SilkLauncher.Add(runtime, projected.Handle, residual, c, bCols);
@@ -1784,8 +1784,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvSwiGluQ4K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvSwiGluQ6K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.BF16: SilkLauncher.RmsNormGemvSwiGluSubgroupBf16(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.F16:
-            case Nivara.AI.GgmlType.BF16:
             case Nivara.AI.GgmlType.Q4_0:
                 SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, 1, aCols, eps);
                 ProjectNativeGemm(normed.Handle, wGate, gate.Handle, 1, aCols, interCols, gateType);
@@ -1911,6 +1911,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                             if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
                             SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
                             return true;
+                        case Nivara.AI.GgmlType.BF16:
+                            if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupBf16Rope))
+                                SilkLauncher.RmsNormGemvSubgroupBf16Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            else if (runtime.HasKernel(SilkKernels.RmsNormGemvBf16Rope))
+                                SilkLauncher.RmsNormGemvBf16Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            else
+                                return false;
+                            return true;
                         default:
                             return false;
                     }
@@ -1921,7 +1929,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 // common Q5_0/Q5_0/Q8_0 case.
                 if (types[0] == types[1])
                 {
-                    if (types[2] is not (Nivara.AI.GgmlType.Q8_0 or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.F32))
+                    if (types[2] is not (Nivara.AI.GgmlType.Q8_0 or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.BF16 or Nivara.AI.GgmlType.F32))
                         return false;
 
                     ReadOnlySpan<SilkLauncher.GemvSlot> qk = slots.Slice(0, 2);
@@ -1946,6 +1954,15 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                         case Nivara.AI.GgmlType.Q6_K:
                             if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
                             SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
+                            return true;
+                        case Nivara.AI.GgmlType.BF16:
+                            if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupBf16Rope))
+                                SilkLauncher.RmsNormGemvSubgroupBf16Rope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            else if (runtime.HasKernel(SilkKernels.RmsNormGemvBf16Rope))
+                                SilkLauncher.RmsNormGemvBf16Rope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            else
+                                return false;
                             RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
                             return true;
                         default:
