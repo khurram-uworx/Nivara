@@ -83,11 +83,12 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 
 Status note (#2133, 2026-12-30): initial embedded tokenizer support landed for GGUF gpt2 BPE metadata with a proven pretokenizer mapping (`pre=qwen2`), using GGUF `tokens`/`merges`/`token_type`/special ids and GGUF `tokenizer.chat_template` when no `--tokenizer` dir is supplied. `--tokenizer <hf-dir>` remains an explicit override. Missing/unsupported embedded tokenizer metadata fails loudly (including SentencePiece/llama-style vocab+scores-only models). Remaining Phase 2 work continues under #2134/#2132.
 
-## Phase 3
+## Phase 3 (Silk-only)
 
-- Broader architecture families beyond the current Llama-family runtime where feasible.
-- Alias `--smollm`/`--qwen` chat flows through the same generic loader where it reduces duplication.
-- Better llama.cpp-like ergonomics (model metadata display, context size/rope overrides, more sampling controls) only when backed by real support.
+- Broader architecture families beyond the current Llama-family runtime where feasible, witness-driven and feature-gated (no CPU path).
+- Alias `--smollm`/`--qwen` chat flows through the same generic Silk loader where it reduces duplication, without behavior regressions.
+- Better llama.cpp-like ergonomics (model metadata display, context size/rope overrides, more sampling controls) only when backed by real Silk/runtime support; no fake knobs.
+- No CPU chat path.
 
 ## Decisions
 
@@ -100,15 +101,15 @@ Status note (#2133, 2026-12-30): initial embedded tokenizer support landed for G
 
 ## Tracker
 
-Phase 2 issues (Silk-only, witness-driven; pickup order):
+Phase 3 issues (Silk-only, witness-driven; pickup order):
 
 | Order | Issue | Status | Notes |
 |---:|---:|---|---|
-| 1 | [#2133](https://github.com/khurram-uworx/Nivara/issues/2133) GGUF chat Phase 2: embedded tokenizer extraction for single-file Silk chat | in progress (PR pending) | Implemented initial embedded tokenizer capability reporting + gpt2 BPE builder (tokens/merges/token_type + known `pre=qwen2`) with loud failures for missing/unsupported metadata; GGUF no-`--tokenizer` path loads when supported, `--tokenizer <hf-dir>` remains explicit override. |
-| 2 | [#2134](https://github.com/khurram-uworx/Nivara/issues/2134) GGUF chat Phase 2: broader GGUF mapping and tensor/type coverage for Silk chat | in progress (PR pending) | Generalized Silk GGUF raw load path/API naming to accept decoder-supported tensor types end-to-end (probe+reader+Silk raw loader, not Q4K-name-only); added non-Q4K (F16) witness tests; unsupported types/names/metadata still fail loudly. |
-| 3 | [#2132](https://github.com/khurram-uworx/Nivara/issues/2132) GGUF chat Phase 2: witness-driven Silk runtime feature gates | in progress (PR pending) | First witness-driven slice landed: uniform sliding-window attention gated end-to-end for supported llama/qwen2 baseline (GGUF `*.attention.sliding_window`; HF active `use_sliding_window`+`sliding_window` or Mistral-style `sliding_window`, with no alternating pattern). Probe/spec carry `SlidingWindow`; Silk loader/config/runtime apply causal/decode (incl. flash-decode partial) window bound; full-context remains default. Alternating/global-sliding patterns (`sliding_window_pattern`, `max_window_layers < num_hidden_layers`) and other named features (q/k norm, softcapping, attention gate, extra post norms, arch remap) remain loudly unsupported. External `Superintelligence-1-Q4_K_M.gguf` witness still blocked by architecture/other features. |
+| 1 | [#2152](https://github.com/khurram-uworx/Nivara/issues/2152) GGUF chat Phase 3: witness-driven broader architecture families for Silk chat | open | Witness-driven architecture-family expansion beyond the Llama-family baseline; feature-gated; no CPU path. |
+| 2 | [#2153](https://github.com/khurram-uworx/Nivara/issues/2153) GGUF chat Phase 3: unify --smollm/--qwen chat flows with generic Silk loader | open | Reduce duplication by routing equivalent `--smollm`/`--qwen` chat flows through the generic Silk loader/chat path; no behavior regressions. |
+| 3 | [#2154](https://github.com/khurram-uworx/Nivara/issues/2154) GGUF chat Phase 3: Silk --chat ergonomics backed by real runtime support | open | Model metadata display and only real, end-to-end supported CLI/runtime controls; no fake knobs; no CPU path. |
 
-Phase 1 (complete): #2123 probe/gate, #2124 loader/Silk bundle, #2125 `--chat` mode/tests/docs. Pause note resolved: Phase 2 issues opened; real GGUF witnesses drive scope/order.
+Phase 1 (complete): #2123 probe/gate, #2124 loader/Silk bundle, #2125 `--chat` mode/tests/docs. Phase 2 (complete): #2133 embedded tokenizer, #2134 broader GGUF mapping/type coverage, #2132 witness-driven Silk runtime feature gates.
 
 Follow-up (#2140): F16, BF16, and Q4_0 now execute natively on the Silk raw path. F16/BF16 projections and LM heads are transposed 16-bit buffers on the existing narrow GEMMs. Q4_0 keeps raw bytes and uses scalar `gemm_q4_0` (decoder nibble layout). Decode is unfused RMSNorm + that GEMM + existing bias/RoPE/SwiGLU/Add. Embedding gather for those types remains F32. BF16 has no file in `Qwen/Qwen2.5-0.5B-Instruct-GGUF`; its proof is synthetic. Unsupported types still fail loudly.
 
